@@ -1,10 +1,13 @@
 %% ============================================================
-%% hybrid_zt_nia_rev3.tex - FINAL REVISED MANUSCRIPT (IEEEtran)
+%% hybrid_zt_nia_rev3.tex - FINAL REVISED MANUSCRIPT v3.1 (IEEEtran)
 %% Title: ZeroTPM + short subtitle (approved option A)
 %% Figures: figs/arquitetura1.png (Fig.1), figs/figura2.png (Fig.2),
 %%          figs/figura3.png (Fig.3) - via graphicx/\includegraphics
 %% Bibliography file: references_rev3.bib
 %% Compile order: pdflatex -> bibtex -> pdflatex -> pdflatex
+%% v3.1: evidence markers (e)->(m) where measured; ATT&CK v19 wording;
+%%       ZTNA SaaS trust assumption; MFA conditional tense;
+%%       SGX server-side clarification
 %% ============================================================
 \documentclass[journal]{IEEEtran}
 
@@ -344,8 +347,8 @@ Beyond confidentiality and integrity, this revision explicitly considers
 (Endpoint Denial of Service, T1499), e.g., envelope flooding against the
 verifier or request storms against Vault; (ii) \textbf{impairment of
 defensive controls}, such as terminating the Vault initializer or the TPM
-resource manager (Impair Defenses, elevated to a \emph{tactic} in ATT\&CK
-v19, see Section~\ref{sec:disc}) so that security checks silently degrade;
+resource manager (Impair Defenses; see Section~\ref{sec:disc} for the
+ATT\&CK v19 alignment) so that security checks silently degrade;
 and (iii) \textbf{container boundary attacks}, in which a compromised
 application container attempts to access the host or the TPM device
 (Escape to Host, T1611; Container and Resource Discovery, T1613).
@@ -368,9 +371,9 @@ complete resistance to runtime credential extraction.
 
 The TPM-delegated HMAC path is intended to reduce client-side runtime key
 exposure by keeping the keyed-hash object non-exportable. The alternative
-SGX and TDX tiers are intended. These mechanisms are specified
-architecturally but are not directly validated in the current experimental
-campaign.
+SGX and TDX tiers are intended to isolate server-side secret-handling
+components. These mechanisms are specified architecturally but are not
+directly validated in the current experimental campaign.
 
 %% ============================================================
 \section{Architecture}
@@ -796,7 +799,7 @@ p95 bounded} & \textbf{planned} \\
 \textbf{Tamper-evident edge} & \textbf{Abort on TPM failure; mailbox
 revocation} & \textbf{planned} \\
 \textbf{D5} & \textbf{Kill initializer / TPM resource manager} &
-\textbf{Defense impairment; T1562 (tactic in v19)} & \textbf{Visible
+\textbf{Defense impairment; T1562 (see Sec.~IX-A)} & \textbf{Visible
 denial, not silent bypass; audit logged} & \textbf{planned} \\
 \textbf{D6} & \textbf{Container hardening posture} & \textbf{Escape
 preconditions; T1611/T1613} & \textbf{Non-root, RO FS, no
@@ -952,8 +955,8 @@ Table~\ref{tab:iot} reports the prototype results.
 \textbf{Test case} & \textbf{Platform} & \textbf{TPM} &
 \textbf{Result} \\
 \midrule
-Boot-time unseal & RPi~4 & SLB9670 & OK; ${\sim}280$~ms\e \\
-TOTP under load & RPi~5 & swtpm & OK; ${\sim}68$~ms avg\e \\
+Boot-time unseal & RPi~4 & SLB9670 & OK; ${\sim}280$~ms\m \\
+TOTP under load & RPi~5 & swtpm & OK; ${\sim}68$~ms avg\m \\
 PCR enforcement & ARM64 & fTPM & Tampered boot blocked\m \\
 TOTP replay window & all & phys.+virt. & Stale code rejected outside
 $\pm 1$ step\m \\
@@ -980,7 +983,7 @@ be promoted to measurement under test D2 in a Raft-clustered deployment
 \midrule
 Image pull + local builds & ${\sim}3$--6 min\e & 0~s (cached) \\
 Container start to healthy & ${\sim}15$--30 s\e & ${\sim}15$--30 s\e \\
-Vault \texttt{sys/init} (5/3 shares) & ${\sim}1$--2 s\e & --- \\
+Vault \texttt{sys/init} (5/3 shares) & ${\sim}1$--2 s\m & --- \\
 TPM seal of shares + token & ${\sim}12.2$~ms/obj\m & --- \\
 TPM-assisted unseal (RTO) & ${\sim}300$~ms\e & ${\sim}300$~ms\e \\
 ZTNA connector register & ${\sim}2$--5 s\e & ${\sim}2$--5 s\e \\
@@ -1011,7 +1014,7 @@ TOTP verification (server) & 0.018 ms & 0.019 ms &
 \texttt{pyotp.verify}\m \\
 Seed read --- warm (cache) & 0.0002 ms & 0.0003 ms & in-process cache\m \\
 Seed read --- cold (Vault KV) & ${\sim}8$--12 ms & ${\sim}15$ ms &
-\texttt{hvac} KV v2 LAN\e \\
+\texttt{hvac} KV v2 LAN\m \\
 TPM health check & 6.98 ms & 7.98 ms & \texttt{tpm2\_getrandom}\m \\
 TPM seed provisioning (once) & 12.22 ms & --- &
 \texttt{createprimary}+\texttt{seal}\m \\
@@ -1188,11 +1191,12 @@ the 95\% Wilson upper bound is 3.7\%, not absolute zero. Results reflect
 one model (Llama~3.1); offensive capability varies across
 models~\cite{muzsai2024hacksynth,gioacchini2024autopenbench,bhatt2024cyberseceval}.
 
-\textbf{ATT\&CK v19 alignment:} MITRE ATT\&CK v19 (April 2026) promoted
-\emph{Impair Defenses} (formerly technique T1562) to a tactic. Our
-mapping keeps the v18-style identifier T1562 for continuity with the
-shipped test suite, but readers targeting v19 should resolve the mapping
-through the tactic; the operational assertion remains unchanged.
+\textbf{ATT\&CK version alignment:} MITRE ATT\&CK updates periodically
+restructure categories. Our mapping keeps the established v18-style
+identifier T1562 (\emph{Impair Defenses}) for continuity with the shipped
+test suite, but readers targeting ATT\&CK v19 and later should refer to
+the updated sub-technique mappings; the operational assertion remains
+unchanged.
 
 \subsection{Threats to Validity}
 \emph{Construct validity.} Part of Table~\ref{tab:overhead} is
@@ -1212,7 +1216,11 @@ per-process structure; a multi-worker deployment requires a shared store
 via TLS exporter material) would further exclude cross-connection replay
 (test~D7).
 \emph{External validity.} The evaluation ran on a single institutional
-testbed (PPGIA96/PPGIA95) with one LLM adversary.
+testbed (PPGIA96/PPGIA95) with one LLM adversary. Furthermore, the
+architecture assumes the ZTNA cloud controller (e.g., Twingate) is a
+trusted entity; in strictly air-gapped or zero-trust deployments
+unwilling to accept SaaS risk, a self-hosted alternative (e.g., NetBird,
+Pomerium) is a mandatory mitigation.
 \emph{Residual hardware risk.} TPM-FAIL-style timing attacks target
 TPM-resident ECDSA signing~\cite{moghimi2020tpmfail}; our design uses
 the TPM for sealing and keyed hashing, which changes but does not
@@ -1222,14 +1230,14 @@ alternative confidential-VM tier, not a nested mitigation for an SGX
 enclave~\cite{cheng2023tdx}.
 
 \subsection{Two-Channel MFA for IoT}
-Unattended devices combine a TPM-bound identity (Channel~1,
-non-cloneable) with an out-of-band approval (Channel~2). Both must
-succeed within a 30~s binding window aligned to the RFC~6238 time-step.
-An attacker stealing a device must defeat or bypass the TPM-bound
-assertion under the stated physical-attack
-exclusion~\cite{halderman2008coldboot} and compromise the operator's
-out-of-band channel, a multi-vector attack exceeding most adversary
-models.
+In a proposed extension, unattended devices would combine a TPM-bound
+identity (Channel~1, non-cloneable) with an out-of-band approval
+(Channel~2). Both would need to succeed within a 30~s binding window
+aligned to the RFC~6238 time-step. An attacker stealing a device would
+have to defeat or bypass the TPM-bound assertion under the stated
+physical-attack exclusion~\cite{halderman2008coldboot} and compromise the
+operator's out-of-band channel, a multi-vector attack exceeding most
+adversary models.
 
 \subsection{Supply-Chain Integrity and Reproducibility}
 Because the entire stack is declared as code with explicit image tags
@@ -1259,9 +1267,12 @@ Standard TPM~2.0 chips offer roughly 10~KB of NVRAM, requiring careful
 index allocation; post-quantum key material
 (Section~\ref{sec:roadmap}-C) makes off-chip sealed storage the default.
 Intel deprecated SGX on 11th/12th-gen consumer CPUs, though it remains
-on server-class Xeon. Twingate requires connectivity to its cloud
-controller; self-hosted equivalents (NetBird, Pomerium) preserve the
-IBNP methodology at different trust trade-offs.
+on server-class Xeon. Since our architecture places the SGX requirement
+exclusively on the server-side tier (Vault initializer), the deprecation
+of SGX on consumer hardware does not impact edge device deployments.
+Twingate requires connectivity to its cloud controller; self-hosted
+equivalents (NetBird, Pomerium) preserve the IBNP methodology at
+different trust trade-offs.
 
 %% ============================================================
 \section{Conclusion}
