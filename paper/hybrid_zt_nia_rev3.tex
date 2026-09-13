@@ -1,0 +1,1299 @@
+%% ============================================================
+%% hybrid_zt_nia_rev3.tex - FINAL REVISED MANUSCRIPT (IEEEtran)
+%% Title: ZeroTPM + short subtitle (approved option A)
+%% Figures: figs/arquitetura1.png (Fig.1), figs/figura2.png (Fig.2),
+%%          figs/figura3.png (Fig.3) - via graphicx/\includegraphics
+%% Bibliography file: references_rev3.bib
+%% Compile order: pdflatex -> bibtex -> pdflatex -> pdflatex
+%% ============================================================
+\documentclass[journal]{IEEEtran}
+
+\usepackage{cite}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{url}
+\usepackage{xcolor}
+\usepackage{hyperref}
+
+%% Evidence markers: (m) measured, (e) analytically estimated
+\newcommand{\m}{\textsuperscript{(m)}}
+\newcommand{\e}{\textsuperscript{(e)}}
+
+\begin{document}
+
+\title{ZeroTPM: A Hybrid Zero Trust Architecture for\\
+Non-Interactive Authentication in IaC and IoT}
+
+\author{Juarez~de~Oliveira, Juliano~S.~Langaro, Fellipe~M.~Veiga,
+Altair~O.~Santin, and~Eduardo~K.~Viegas%
+\thanks{The authors are with the Graduate Program in Computer Science
+(PPGIa), Pontifical Catholic University of Paran\'a (PUCPR), Curitiba, PR,
+Brazil (e-mail: \\{juarez.oliveira, juliano.langaro, fellipe.veiga,
+altair.santin, eduardo.viegas\}@ppgia.pucpr.br).}%
+\thanks{This work was partially supported by CNPq under Grants
+02937/2023-4, 307706/2025-7, 407879/2023-4, 442262/2024-8,
+and 406603/2025-1.}%
+\thanks{The reference implementation is publicly available at
+\url{https://github.com/juarez1972/app-tpm}.}}
+
+\markboth{IEEE Transactions on Information Forensics and Security}%
+{de Oliveira \MakeLowercase{\textit{et al.}}: ZeroTPM}
+
+\IEEEtitleabstractindextext{%
+\begin{abstract}
+Non-Interactive Authentication (nIA) underpins Infrastructure as Code (IaC)
+pipelines and unattended Internet-of-Things (IoT) fleets, yet it remains
+exposed to the Secret Zero problem: a bootstrap credential must exist before
+other secrets can be obtained and may be extracted after operating-system
+compromise. This paper presents a hybrid Zero Trust architecture that
+combines TPM 2.0, alternative SGX- and TDX-based protection tiers,
+TPM-assisted automated Shamir unseal for HashiCorp Vault, and an
+identity-based network perimeter implemented with ZTNA. In the released
+reference implementation, each device TOTP seed is stored as a PCR-bound
+TPM-sealed blob on the client and as a policy-scoped Vault secret on the
+server, preventing plaintext persistence at rest. The software path
+temporarily exposes the seed in process memory during legitimate use and
+therefore does not claim protection against concurrent root-level memory
+inspection; a TPM-delegated HMAC path with a non-exportable key is specified
+as the stronger deployment option. The client transmits a nonce- and
+timestamp-bound HMAC authentication envelope instead of the bare TOTP code.
+We evaluate provisioning time, secret-retrieval latency, functional security
+invariants, and a bounded, ATT\&CK-inspired LLM API-regression harness. No
+bypass was observed across 500 API-level trials, which we interpret only as
+regression evidence rather than host-level ATT\&CK validation. Measured TOTP
+generation, verification, and cache lookup remained below 25~$\mu$s, while
+SGX/TDX overhead remains analytically estimated. This revised version
+additionally contributes an extended, TTP-traceable security-test suite
+covering availability, defense impairment, and container isolation; a
+resilience and high-availability design anchored on a Raft-clustered Vault
+with TPM-assisted automated unseal that reduces the projected recovery time
+from ${\sim}3$~minutes to ${\sim}300$~ms; fail-secure edge behavior; and a
+crypto-agile post-quantum migration roadmap aligned with NIST FIPS~203/204,
+NIST SP~800-208, and hybrid transition modes. Production-scale validation
+and direct evaluation of the hardware-delegated path remain future work.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Infrastructure as Code, Internet of Things, MITRE ATT\&CK, non-interactive
+authentication, one-time passwords, secret management, Trusted Execution
+Environment, Trusted Platform Module, Zero Trust architecture, high
+availability, crypto-agility, post-quantum cryptography.
+\end{IEEEkeywords}}
+
+\maketitle
+\IEEEdisplaynontitleabstractindextext
+\IEEEpeerreviewmaketitle
+
+%% ============================================================
+\section{Introduction}
+%% ============================================================
+\IEEEPARstart{M}{odern} infrastructure is provisioned by code and operated
+by machines. IaC engines apply changes without a human at the keyboard, and
+IoT fleets authenticate to back-end services at boot with no operator
+present. This non-interactive setting removes direct human participation
+from the authentication process and commonly requires bootstrap material,
+often referred to as Secret Zero, before other credentials can be obtained.
+When this material is stored or processed in software, a privileged
+adversary may extract it from persistent storage or process memory (MITRE
+ATT\&CK T1003, OS Credential Dumping; T1552, Unsecured
+Credentials)~\cite{mitre2024attack}.
+
+Software-only secret managers such as HashiCorp Vault mitigate credential
+sprawl but do not by themselves remove the bootstrap problem: Vault must
+first be unsealed, and the unseal material must be protected independently.
+Prior work by Oliveira et al.~\cite{oliveira2024nia} introduced a
+non-interactive one-time password method to enhance Vault security. This
+paper extends that approach by binding secret protection and automated
+Shamir unseal to a TPM, introducing alternative SGX- and TDX-based
+deployment tiers for runtime isolation, and placing service access behind
+an identity-based network perimeter.
+
+\subsection*{Contributions}
+The main contributions of this work are:
+\begin{enumerate}
+\item A three-layer hybrid Zero Trust reference architecture for
+non-interactive authentication that combines TPM-backed secret
+protection, software-defined secret management, and identity-based
+network access. The architecture is provisioned through IaC and supports
+alternative TPM-, SGX-, and TDX-based protection tiers selected according
+to workload sensitivity.
+\item A reference authentication flow in which each device TOTP seed is
+stored as a PCR-bound TPM-sealed blob on the client and as a
+policy-scoped Vault secret on the server. At run time, the client
+transmits a nonce- and timestamp-bound HMAC authentication envelope
+rather than the bare TOTP code. A TPM-delegated HMAC variant with a
+non-exportable key is specified as the stronger hardware deployment path.
+\item A reproducible post-deployment security-validation framework
+combining functional security-invariant tests, an ATT\&CK-informed
+Defense Tree, and a bounded on-premises LLM-assisted API-regression
+harness executed after infrastructure deployment. In this revision the
+test suite is extended with a traceable family (D1--D8) covering
+availability, defense impairment (container escape), fail-secure edge
+behavior, and cross-channel replay.
+\item A publicly available reference implementation and an experimental
+characterization of infrastructure provisioning, TPM-assisted Vault
+unseal, secret-retrieval latency, and software-path authentication
+costs, explicitly distinguishing direct prototype measurements from
+analytical estimates.
+\item A resilience, high-availability, and post-quantum roadmap: a
+Raft-clustered Vault tier with TPM-assisted automated unseal targeting
+${\sim}300$~ms RTO, fail-secure edge self-tests, and a crypto-agile
+migration path toward FIPS~203 (ML-KEM), FIPS~204 (ML-DSA), and
+hash-based signatures under NIST SP~800-208.
+\end{enumerate}
+
+The remainder of the paper is organized as follows.
+Section~\ref{sec:bg} reviews background and related work.
+Section~\ref{sec:threat} states the threat model.
+Section~\ref{sec:arch} describes the architecture and its mapping to the
+public reference implementation. Section~\ref{sec:impl} details the
+implementation, including the mechanism used to seal and retrieve the OTP
+seed. Section~\ref{sec:tests} presents the proposed security-test suite.
+Section~\ref{sec:eval} reports the bounded LLM-assisted API-regression
+campaign, provisioning-time characterization, and secret-retrieval
+latency. Section~\ref{sec:roadmap} introduces the resilience,
+high-availability, and post-quantum roadmap. Section~\ref{sec:disc}
+discusses limitations, threats to validity, supply-chain integrity, and
+reproducibility. Section~\ref{sec:concl} concludes the paper.
+
+%% ============================================================
+\section{Background and Related Work}
+\label{sec:bg}
+%% ============================================================
+\subsection{Zero Trust Architectures}
+Zero Trust replaces implicit network trust with per-request,
+identity-centric authorization, a model pioneered by Google's BeyondCorp
+initiative~\cite{ward2014beyondcorp}, codified by NIST
+SP~800-207~\cite{nist800207}, and recently complemented by the practical
+implementation guidance of NIST SP~1800-35~\cite{nist180035}.
+Comprehensive surveys chart the maturation of the model and its open
+challenges~\cite{syed2022zta,he2022zta,gambo2025zta}, the difficulties of
+migrating legacy enterprises~\cite{teerakanok2021zta}, and its
+instantiation in network-centric and IoT/6G-centric
+scenarios~\cite{dhiman2024zta,nahar2024zta}. Our work follows this line
+but targets the non-interactive corner case, where human-mediated
+authentication is unavailable and access decisions must rely on machine
+identity, hardware-bound credentials, and automated policy enforcement.
+
+\subsection{Secret Management and the Secret Zero Problem}
+Empirical studies quantify how often static credentials leak from software
+artifacts: Meli et al. found secrets leaking from over 100{,}000 public
+GitHub repositories, with thousands of new leaks every
+day~\cite{meli2019badgit}; automated detectors confirm the prevalence of
+plaintext passwords in public repositories~\cite{feng2022password}, and
+curated corpora such as SecretBench~\cite{basak2023secretbench} enable
+systematic study of the phenomenon. Practitioner-focused work catalogs
+secret-management practices and their pitfalls in software artifacts and
+IaC~\cite{basak2022practices,rahman2021smells,patel2025dynamic}, and
+zero-trust CI/CD frameworks address the multi-tenant pipeline
+setting~\cite{anuganti2025federated}. Software
+vaults~\cite{hashicorp2024autounseal} centralize secrets but leave the
+bootstrap credential, Secret Zero, unsolved~\cite{oliveira2024nia}. A
+complementary approach is federated workload identity, as implemented by
+SPIFFE/SPIRE, which replaces long-lived static credentials with attested,
+short-lived identities in CI/CD pipelines~\cite{avirneni2025spiffe} and
+agentic AI ecosystems~\cite{pappu2025spiffe}. Our work investigates a
+complementary deployment model in which device authentication material and
+Vault unseal material are bound to TPM-backed protection.
+
+\subsection{Hardware Trust Anchors and Remote Attestation}
+TPM-based roots of trust are standardized by the TCG~\cite{tcg2019tpm} and
+have been used to establish trust domains in IoT
+deployments~\cite{faisal2021iot,furtak2019secure}. TEEs provide
+complementary runtime isolation: SGX enclaves~\cite{costan2016sgx} can
+support unmodified applications through library OSes such as
+Gramine~\cite{tsai2017graphene}, whereas Intel TDX~\cite{cheng2023tdx}
+protects confidential virtual machines and can be combined with systems
+such as Gramine-TDX~\cite{kuvaiskii2024graminetdx}. Their performance
+characteristics have also been evaluated
+independently~\cite{coppolino2025tee}.
+
+The IETF RATS architecture~\cite{rfc9334} provides a general model for
+remote attestation. Related systems address heterogeneous cloud and edge
+platforms~\cite{ott2023universal}, TEE attestation
+mechanisms~\cite{menetrey2022attestation}, ephemeral vTPMs for
+confidential virtual machines~\cite{narayanan2023vtpm}, and continuous
+TPM-based integrity attestation with Keylime~\cite{ruffin2025keylime}.
+Recent work extends these mechanisms to Kubernetes
+workers~\cite{thijsman2024kubernetes}, 5G network
+functions~\cite{emran2025tpm5g}, and post-quantum IoT
+environments~\cite{eckel2025pqcattestation}.
+
+The released prototype uses the TPM for sealing and keyed-hash operations.
+The architecture additionally defines SGX- and TDX-based tiers as mutually
+exclusive alternatives for stronger runtime isolation; these tiers are not
+directly evaluated in this work. Integrating continuous, standards-based
+remote attestation remains future work.
+
+\subsection{Residual Risks of Hardware Trust Anchors}
+Hardware trust anchors do not eliminate hardware and microarchitectural
+risks. TPM-FAIL demonstrated remote timing attacks capable of recovering
+ECDSA private keys from certified TPM
+implementations~\cite{moghimi2020tpmfail}. Cold-boot attacks can recover
+cryptographic material from residual DRAM~\cite{halderman2008coldboot},
+which is relevant whenever protected material is released into process
+memory. Transient-execution attacks such as Foreshadow have also extracted
+secrets from SGX enclaves~\cite{vanbulck2018foreshadow}.
+
+These physical, timing, and microarchitectural vectors are outside the
+software-adversary model defined in Section~\ref{sec:threat}. The current
+evaluation does not establish resistance to them. In particular, the use
+of TPM sealing and keyed-hash operations rather than TPM-resident ECDSA
+signing should not be interpreted as proof of immunity to side-channel
+attacks. Section~\ref{sec:disc} discusses these residual risks.
+
+\subsection{OTP-Based Authentication and IoT Transport Security}
+HOTP and TOTP are standardized one-time-password
+constructions~\cite{rfc4226,rfc6238} built on HMAC~\cite{rfc2104}. Our
+earlier work adapted these mechanisms to non-interactive Vault
+authentication~\cite{oliveira2024nia}. On the transport side, Tagliaro et
+al. analyzed the security of real-world backends using IoT-focused
+protocols~\cite{tagliaro2024iot}. Their analysis motivates protecting
+authentication material above the transport layer when TLS may terminate
+before the final application endpoint. In our design, the client transmits
+an HMAC-based authentication envelope rather than the bare TOTP code
+(Section~\ref{sec:impl}). Related work has also explored stateful MQTT
+authentication combined with LLM-based intrusion
+detection~\cite{jamil2026mqtt}.
+
+\subsection{LLM-Assisted Offensive Security}
+Recent work has investigated the use of LLMs in penetration-testing
+workflows, including PentestGPT~\cite{deng2024pentestgpt}, feasibility
+studies~\cite{happe2023pwnd}, and AutoAttacker~\cite{xu2024autoattacker}.
+Other studies address autonomous Linux privilege
+escalation~\cite{happe2025llm}, end-to-end penetration-testing frameworks
+such as HackSynth~\cite{muzsai2024hacksynth}, and multi-agent approaches
+such as VulnBot~\cite{kong2025vulnbot}.
+AutoPenBench~\cite{gioacchini2024autopenbench} and
+CyberSecEval~2~\cite{bhatt2024cyberseceval} provide evaluation settings
+for LLM-based cybersecurity capabilities. These works provide context for
+the bounded, ATT\&CK-inspired API-regression harness described in
+Sections~\ref{sec:tests} and~\ref{sec:eval}.
+
+Taken together, the cited literature addresses Zero Trust architectures,
+software-defined secret management and workload identity, hardware trust
+anchors and remote attestation, OTP-based authentication, and LLM-assisted
+security testing as largely distinct research lines. This work
+investigates their integration in a single nIA architecture combining
+TPM-backed protection, TPM-assisted automated Shamir unseal, and
+identity-based network access.
+
+Table~\ref{tab:comparison} positions the proposed architecture against
+representative workload-identity and non-interactive authentication
+frameworks. The comparison spans six dimensions: hardware trust anchoring,
+Secret Zero mitigation completeness, inbound-port exposure,
+operating-system compromise resilience, recovery time, and latency
+accounting. These dimensions are chosen to reflect the operational claims
+made throughout the paper.
+\begin{table*}[!t]
+\centering
+\caption{Comparative Architectural Analysis Across Workload and
+Non-Interactive Authentication (nIA) Frameworks}
+\label{tab:comparison}
+\footnotesize
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{@{}lXXXXXX@{}}
+\toprule
+\textbf{Framework} & \textbf{HW Anchor} & \textbf{Secret Zero} &
+\textbf{Zero Inbound} & \textbf{OS-Comp.\ Resil.} & \textbf{Vault RTO} &
+\textbf{Latency} \\
+\midrule
+HashiCorp Vault
+(standalone)~\cite{hashicorp2024autounseal} & None & Partial
+(operator-held shares) & No & Low & ${\sim}3$~min (manual)\e &
+KV read ${\sim}8$--$12$~ms\m \\
+SPIFFE / SPIRE workload
+ID~\cite{avirneni2025spiffe,pappu2025spiffe} & Optional (node attestor) &
+Partial & No & Medium & N/A (identity issuance) & SVID issuance\m \\
+Classical hardware mTLS + TOTP~\cite{rfc4226,rfc6238} & TPM 2.0 (cert
+store) & Partial & No & Medium & N/A & TOTP $<25$~$\mu$s\m \\
+OAuth2 / OIDC client credentials & None & No & No & Low & N/A &
+token endpoint\m \\
+\textbf{Ours: hybrid TPM + Vault + ZTNA} &
+\textbf{TPM 2.0 (PCR 0/7); SGX/TDX tiers} &
+\textbf{Complete (sealed bootstrap)} &
+\textbf{Yes (outbound-only ZTNA)} & \textbf{High (TPM/TEE)} &
+\textbf{${\sim}300$~ms projected}\e &
+\textbf{196--225 ms end-to-end} \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+%% ============================================================
+\section{Threat Model}
+\label{sec:threat}
+%% ============================================================
+We consider two adversary classes. First, a \emph{privileged host
+adversary} may obtain root-level code execution on one endpoint, read its
+filesystem, inspect process memory, and invoke locally reachable service
+APIs (OS Credential Dumping T1003; Unsecured Credentials T1552). Second, a
+\emph{network adversary} may capture authentication traffic, replay
+previously observed material, and attempt to reach protected services from
+outside the authorized ZTNA identity and policy context (Network Sniffing
+T1040; Use Alternate Authentication Material T1550; Remote Services T1021;
+Valid Accounts T1078)~\cite{mitre2024attack}.
+
+Beyond confidentiality and integrity, this revision explicitly considers
+\emph{disruption and defense-impairment adversaries}: (i)
+\textbf{availability attacks} that exhaust endpoint or Vault resources
+(Endpoint Denial of Service, T1499), e.g., envelope flooding against the
+verifier or request storms against Vault; (ii) \textbf{impairment of
+defensive controls}, such as terminating the Vault initializer or the TPM
+resource manager (Impair Defenses, elevated to a \emph{tactic} in ATT\&CK
+v19, see Section~\ref{sec:disc}) so that security checks silently degrade;
+and (iii) \textbf{container boundary attacks}, in which a compromised
+application container attempts to access the host or the TPM device
+(Escape to Host, T1611; Container and Resource Discovery, T1613).
+Physical-tamper scenarios remain out of scope; the fail-secure edge
+behavior of Section~\ref{sec:roadmap}-B addresses the software-observable
+portion of tamper evidence.
+
+The guarantees are phase- and implementation-specific. In the released
+TOTP path, the client unseals the seed into process memory, while the
+server reads and caches the matching seed from Vault. Consequently, a
+privileged adversary present on either endpoint during legitimate
+authentication may recover the seed from runtime memory. The released path
+therefore claims: (i) absence of plaintext seed persistence at rest;
+(ii) refusal to unseal when the PCR policy (PCRs 0 and 7: CRTM/BIOS and
+Secure Boot state) no longer matches the measured boot state;
+(iii) rejection of stale, replayed, or modified authentication envelopes
+while the endpoints remain uncompromised; and (iv) constrained service
+reachability outside the authorized ZTNA context. It does not claim
+complete resistance to runtime credential extraction.
+
+The TPM-delegated HMAC path is intended to reduce client-side runtime key
+exposure by keeping the keyed-hash object non-exportable. The alternative
+SGX and TDX tiers are intended. These mechanisms are specified
+architecturally but are not directly validated in the current experimental
+campaign.
+
+%% ============================================================
+\section{Architecture}
+\label{sec:arch}
+%% ============================================================
+The proposed architecture combines three enforcement layers that address
+distinct aspects of non-interactive authentication: hardware-backed
+secret protection, software-defined secret management, and identity-based
+network access. Each layer defines a set of architectural roles and
+security properties, while the released reference implementation maps
+those roles to concrete TPM, Vault, and ZTNA components.
+
+Fig.~\ref{fig:arch} presents the reference deployment, including the
+two-server topology, provisioning components, and run-time data paths.
+Fig.~\ref{fig:model} abstracts the same design into a
+technology-independent reference model.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figs/arquitetura1.png}
+\caption{Hybrid Zero Trust architecture. Layer~1 (hardware root of trust)
+seals credentials in the TPM on both hosts; Layer~2 (Vault) performs
+TPM-assisted automated Shamir unseal and stores per-device OTP seeds;
+\textbf{Layer~3 implements the identity-based network perimeter (IBNP
+methodology), instantiated here with an outbound-only Twingate ZTNA
+connector (Section~\ref{sec:l3})}. Dotted arrows denote one-time
+provisioning and control-plane actions; solid arrows denote run time. The
+IoT seed is sealed in the client TPM and registered once in the server
+Vault, so the plaintext seed never touches disk; at run time the client
+sends an HMAC envelope $\langle n, \tau, M \rangle$ of the current TOTP
+(Section~\ref{sec:impl}) over TLS through the ZTNA perimeter---the bare
+code is never transmitted---and the server reads the matching seed from
+Vault to verify it. \textbf{The IoT server ports (\texttt{:5000} REST,
+\texttt{:8883} MQTT) are internal and reachable only through the ZTNA
+resource path; the pentest module (PPGIA95) operates out of band as a
+post-deployment regression harness (Section~\ref{sec:tests}) and is not
+part of the authentication data path.} Everything is provisioned by IaC,
+which also selects the protection tier (Table~\ref{tab:tiers}). This
+figure instantiates the reference model of Fig.~\ref{fig:model}.}
+\label{fig:arch}
+\end{figure*}
+
+The end-to-end path depicted in Fig.~\ref{fig:arch} unfolds in five
+steps: (i) during one-time provisioning, the client seed is generated,
+sealed under the client TPM Storage Root Key (SRK \texttt{0x81010001}),
+and the matching secret is registered once in Vault (dotted arrows);
+(ii) at server boot, the initializer retrieves the Shamir unseal shares
+from the server TPM and performs TPM-assisted automated unseal of Vault;
+(iii) at run time, the client unseals its seed under the PCR-bound policy
+and derives the current TOTP; (iv) the client transmits the HMAC
+authentication envelope $\langle n, \tau, M \rangle$ over TLS through the
+identity-based network perimeter; and (v) the server retrieves the
+matching seed from Vault and verifies the envelope
+(Section~\ref{sec:impl}). Steps (i)--(ii) correspond to provisioning and
+(iii)--(v) to steady-state operation.
+
+Two containment relationships structure the design. On the client side,
+the TPM trust anchor is part of the endpoint and controls the release of
+a PCR-bound sealed seed blob, recoverable only when the TPM policy is
+satisfied. On the server side, the verifier and Vault are placed behind
+an outbound-only ZTNA connector, with no direct inbound service exposure
+in the reference deployment. The client and server avoid reusable
+plaintext credentials at rest, although the released software path
+retains the transient memory exposure described in
+Section~\ref{sec:threat}.
+
+\subsection{Layer 1 --- Hardware-Backed Secret Protection and Runtime
+Isolation}
+TPM keyed-hash objects created with the \texttt{fixedtpm} and
+\texttt{fixedparent} attributes are bound to their originating TPM and
+parent hierarchy, preventing export of the operational key material. The
+released TOTP path uses a different TPM mechanism: the device seed is
+stored in an externally persisted sealed blob whose release is controlled
+by a TPM policy bound to Platform Configuration Registers (PCR~0 and 7).
+PCR~0 captures the Core Root of Trust for Measurement (CRTM), BIOS/UEFI
+firmware and option ROMs; PCR~7 captures the Secure Boot state
+(PK/KEK/db/dbx). A change in the measured boot state that no longer
+satisfies the expected PCR values prevents unsealing. This protection
+applies to the sealed material at rest and to the measured boot state; it
+does not prevent a privileged post-boot adversary from observing the seed
+after a legitimate unseal.
+
+The architecture additionally defines two alternative tiers for
+runtime-memory isolation. In the \emph{high} tier, the minimal Vault
+initializer is intended to execute inside an Intel SGX enclave built with
+Gramine~\cite{costan2016sgx,tsai2017graphene}. In the \emph{critical}
+tier, the workload is instead placed inside an Intel TDX Trust Domain
+with a vTPM~\cite{cheng2023tdx,kuvaiskii2024graminetdx}. These tiers are
+mutually exclusive deployment alternatives: the design does not assume an
+SGX enclave inside a TDX guest. The released prototype directly evaluates
+the TPM path; SGX- and TDX-based execution remain architectural
+extensions.
+
+\subsection{Layer 2 --- Software-Defined Secret Management (Vault)}
+On first boot, HashiCorp Vault is initialized through \texttt{sys/init}
+with five Shamir unseal shares and a threshold of
+three~\cite{shamir1979}. The resulting unseal shares and bootstrap token
+are protected as TPM-sealed objects under a persistent Storage Root Key
+(SRK \texttt{0x81010001}). On subsequent boots, an initializer requests
+the TPM to release the required three shares and submits them to the
+Vault REST API through \texttt{sys/unseal}, using exponential backoff
+while the service becomes available.
+
+We refer to this mechanism as TPM-assisted automated Shamir unseal. It
+differs from a native Vault auto-unseal mechanism: the initializer still
+handles the released shares transiently in process memory and submits
+them through the Vault API. However, no plaintext share is persisted on
+disk, no operator must manually provide the shares after each restart,
+and the reference deployment does not depend on an external cloud
+key-management service. The bootstrap token is reserved for initial
+configuration and must be revoked after policies are configured. Its
+high-availability extension is detailed in
+Section~\ref{sec:roadmap}-A.
+
+\subsection{Layer 3 --- Identity-Based Network Perimeter (IBNP),
+Instantiated with ZTNA}
+\label{sec:l3}
+Layer~3 establishes the \textbf{Identity-Based Network Perimeter (IBNP)},
+decoupling the security policy from the physical network topology. While
+traditional perimeter defenses (firewalls, VPNs) grant broad access to
+the Local Area Network (LAN), this methodology applies the
+\textbf{principle of least privilege} by treating the network as an
+untrusted medium. Access is granted only to authenticated identities,
+regardless of location, effectively reducing the attack surface by hiding
+infrastructure behind an identity-aware proxy.
+
+The reference implementation instantiates this methodology using
+\textbf{Twingate}, a ZTNA solution whose on-premises connector runs as a
+Docker container~\cite{twingate2024docker}. However, the architectural
+advantage lies in the \emph{methodology} rather than the tool: the IBNP
+is defined as an outbound-only access broker, transposable to equivalent
+controls such as Cloudflare Access, Pomerium or NetBird. By deploying an
+outbound-only connector on the production server (PPGIA96), we eliminate
+the requirement for exposed inbound firewall rules or public IP
+mappings.
+
+This layer controls service reachability rather than the cryptographic
+validity of the authentication material. A credential or authentication
+envelope captured outside an authorized ZTNA context does not, by itself,
+provide a network path to the protected resource. Replay resistance and
+message freshness are enforced separately by the nonce- and
+timestamp-bound HMAC envelope described in Section~\ref{sec:impl}-C.
+Twingate sessions are limited by the \texttt{AUTO\_LOCK} policy to a
+seven-day re-authentication window (mapped to test B6 in
+Section~\ref{sec:tests}).
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figs/figura2.png}
+\caption{Generic three-layer hybrid Zero Trust reference model for
+non-interactive authentication. Dotted arrows denote the one-time
+provisioning phase; solid arrows denote run time. The two containment
+relations that carry the model's guarantees---the client anchor nested
+inside the device, and the verifier and secret store nested inside a zone
+with no inbound path---are discussed in Section~\ref{sec:arch}. The model
+is technology-agnostic; Fig.~\ref{fig:arch} instantiates it with TPM~2.0
+and alternative SGX/TDX tiers, HashiCorp Vault, and Twingate.}
+\label{fig:model}
+\end{figure}
+
+\subsection{Deployment Topology}
+The reference deployment uses two virtual servers with distinct
+operational roles. PPGIA96 hosts the production components: HashiCorp
+Vault (internally on \texttt{:8200}), the IoT verification service (REST
+on \texttt{:5000} or MQTT/TLS on \texttt{:8883}), and the on-premises
+Twingate connector. PPGIA95 hosts the security-testing module and the IoT
+validation components, reaching PPGIA96 only through Twingate.
+
+This separation of concerns is fundamental to the methodology: the TPM
+enforces hardware integrity (Layer~1), Vault manages the credential
+lifecycle (Layer~2), and the ZTNA connector enforces who can access the
+network path \emph{without} handling the credentials themselves
+(Layer~3). This decoupling limits the blast radius of any single
+component compromise, ensuring that even a compromised ZTNA connector
+cannot decrypt the TOTP seeds stored within the TPM-protected vault.
+
+%% ============================================================
+\section{Implementation}
+\label{sec:impl}
+%% ============================================================
+The released prototype uses Docker Compose for service orchestration,
+\texttt{tpm2-tools} and \texttt{tpm2-pytss} for TPM operations, and
+Python for the client and server agents. The reference environment
+targets Ubuntu 22.04~LTS and supports both physical TPM~2.0 devices
+(Infineon SLB9670/SLB9665) and the \texttt{swtpm} emulator. In this
+revision, both procedures are expressed as technology-independent
+pseudocode (Algorithms~\ref{alg:totp} and~\ref{alg:verify}): the
+algorithms describe procedures and cryptographic logic rather than
+Python APIs.
+
+The implementation distinguishes two authentication paths. The released
+and evaluated path stores a TOTP seed as a TPM-sealed blob and releases
+it into process memory during authentication. A stronger TPM-delegated
+path, in which the keyed-hash object remains non-exportable and the HMAC
+operation is performed by the TPM, is specified separately but is not
+directly evaluated in the current experimental campaign.
+
+\subsection{TPM-Delegated HMAC Path}
+The stronger hardware path derives a TOTP-style authenticator while
+delegating the underlying HMAC operation to the TPM. Conceptually,
+following RFC~6238~\cite{rfc6238},
+\begin{equation}
+\mathrm{TOTP}(K,T)=\mathrm{Truncate}\bigl(
+\mathrm{HMAC\mbox{-}SHA1}_{\mathrm{TPM}}(K,T)\bigr),
+\quad T=\lfloor (t-t_0)/X \rfloor ,
+\end{equation}
+where $K$ is represented by a non-exportable TPM keyed-hash object, $t$
+is the current Unix time, $t_0$ is the initial epoch, and $X$ is the
+configured time step. The reference configuration uses a 60-s interval.
+Because $T$ is derived from wall-clock time, this path does not require a
+TPM monotonic counter; clock manipulation and accepted skew are handled
+by the verifier policy (test D8). Algorithm~\ref{alg:totp} provides the
+conceptual pseudocode.
+\begin{algorithm}[!t]
+\caption{Envelope-aware TPM-delegated TOTP generation}
+\label{alg:totp}
+\begin{algorithmic}[1]
+\Require $Kh$: non-exportable TPM keyed-hash handle; $STEP$: 60~s time
+step
+\Ensure \textit{otp}: six-digit TOTP value
+\State $\mathit{ctx} \gets \Call{TPM\_Context\_Init}{}$
+\Comment{open TPM session}
+\If{$\neg \Call{TPM\_SelfTest}{\mathit{ctx}}$}
+\Comment{hardware health (Sec.~\ref{sec:roadmap}-B)}
+\State \textbf{abort} \Comment{fail-secure edge}
+\EndIf
+\State $t \gets \Call{Clock\_Read}{}$
+\Comment{trusted system time}
+\State $\mathit{ctr} \gets \lfloor (t - T_0) / STEP \rfloor$
+\Comment{RFC~6238 counter}
+\State $\mathit{mac} \gets \Call{TPM\_HMAC}{Kh, \mathit{ctr}}$
+\Comment{HMAC inside TPM only}
+\State $\mathit{otp} \gets \Call{Truncate\_Dynamic}{\mathit{mac}}$
+\Comment{RFC~6238 dynamic truncation}
+\State \Return \textit{otp} \Comment{seed never leaves the TPM}
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Released IoT Flow: TPM-Sealed TOTP Seed}
+The released IoT agent implements the software TOTP path used in the
+experimental evaluation:
+\begin{enumerate}
+\item \emph{Provisioning}: once per device,
+\texttt{scripts/init\_device.sh} generates a random Base32 TOTP seed in
+memory and creates TPM-protected blobs under SRK \texttt{0x81010001}.
+The same seed is registered in Vault at
+\texttt{secret/data/tpm-verified/iot/devices/} under the
+\texttt{otp\_secret} field. The plaintext seed is not intentionally
+persisted on disk.
+\item \emph{Client initialization}: the agent checks TPM availability
+using \texttt{tpm2\_getrandom} and requests the TPM to unseal the seed.
+If the PCR policy is not satisfied, the unseal fails and authentication
+cannot proceed. After a successful unseal, the seed is temporarily
+present in client process memory (Section~\ref{sec:threat}).
+\item \emph{Authentication request}: the client derives the current
+TOTP and sends the \texttt{device\_id} together with the HMAC envelope
+(Section~\ref{sec:impl}-C), through REST (\texttt{POST /verify}) or
+MQTT (\texttt{iot/verify}).
+\item \emph{Server verification}: the server retrieves the seed from
+Vault, stores it in an in-process cache, and evaluates the envelope
+against the TOTP values accepted within a $\pm 1$-step window
+(Algorithm~\ref{alg:verify}). The cache reduces Vault reads but creates
+the server-side runtime-memory exposure described in
+Section~\ref{sec:threat}.
+\end{enumerate}
+
+\subsection{On-the-Wire OTP Authentication Envelope}
+The released agents do not transmit the bare TOTP value. Instead, the
+client computes
+\begin{equation}
+M=\mathrm{HMAC\mbox{-}SHA256}\bigl(K,\;
+\mathrm{OTP}\,\Vert\, n \,\Vert\, \tau \bigr),
+\end{equation}
+for a client-generated random value $n$ and send timestamp $\tau$, where
+$K$ is the device seed shared between the TPM-protected client path and
+the corresponding Vault entry. The client sends
+$\langle n, \tau, M\rangle$ instead of the bare OTP. The verifier rejects
+envelopes outside the skew bound, recomputes $M$ for each candidate in
+the $\pm 1$-step window, compares MACs in constant time, and uses a
+nonce cache to detect replay.
+
+The OTP is absent from the transmitted payload, and an observer without
+$K$ cannot generate a valid fresh envelope. The released construction
+does not bind the envelope to \texttt{device\_id} or transport channel,
+and the nonce cache is local to the verifier process (tests D7/D8). The
+envelope guarantees apply only when \texttt{OTP\_MODE=hmac} is enforced.
+
+\begin{algorithm}[!t]
+\caption{HMAC-envelope verification with replay cache}
+\label{alg:verify}
+\begin{algorithmic}[1]
+\Require seed $K$; envelope $\mathit{env}=\{n,\tau,M\}$; window $W=1$;
+skew $S$; cache $C$ (shared, cf. test~D7)
+\Ensure boolean accepted
+\State $\mathit{now} \gets \Call{Clock\_Read}{}$
+\Comment{verifier time}
+\If{$|\mathit{now}-\tau| > S$} \Comment{freshness gate}
+\State \Return \textbf{false} \Comment{stale envelope}
+\EndIf
+\For{$d \gets -W$ \textbf{to} $+W$} \Comment{candidate window}
+\State $\mathit{cand} \gets \Call{TOTP}{\mathit{now}+d \cdot STEP}$
+\Comment{candidate OTP}
+\State $\mathit{msg} \gets \mathit{cand} \,\Vert\, n \,\Vert\, \tau$
+\Comment{canonical payload}
+\State $\mathit{xmac} \gets \Call{HMAC\_SHA256}{K,\mathit{msg}}$
+\Comment{recompute MAC}
+\If{$\Call{ConstTime\_EQ}{\mathit{xmac},M}$}
+\Comment{timing-safe compare}
+\If{$\Call{Contains}{C,n}$} \Comment{replay check}
+\State \Return \textbf{false} \Comment{nonce already seen}
+\EndIf
+\State $\Call{Store}{C,n}$ \Comment{register nonce}
+\State \Return \textbf{true} \Comment{authenticated}
+\EndIf
+\EndFor
+\State \Return \textbf{false} \Comment{no MAC match}
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{IaC-Driven Tiered Protection}
+The architecture associates workload-sensitivity labels with three
+protection tiers declared through IaC. The \emph{standard} tier uses
+TPM~2.0 with PCR-bound sealing. The \emph{high} tier adds SGX/Gramine
+isolation for the minimal secret-handling component. The \emph{critical}
+tier places the workload inside a TDX Trust Domain and uses a vTPM.
+Twingate resources and access groups are also declared through Terraform,
+so the network-access policy is versioned alongside compute and secret
+protection. Table~\ref{tab:tiers} summarizes the mapping.
+
+\begin{table}[!t]
+\centering
+\caption{IaC-Selected Protection Tiers}
+\label{tab:tiers}
+\footnotesize
+\begin{tabularx}{\columnwidth}{@{}lXXX@{}}
+\toprule
+\textbf{Label} & \textbf{Unseal protection} & \textbf{Runtime isolation}
+& \textbf{Status} \\
+\midrule
+standard & TPM 2.0, PCR-bound sealing & none & implemented and evaluated \\
+high & TPM 2.0, PCR-bound sealing & SGX/Gramine for the initializer &
+architectural tier \\
+critical & vTPM, PCR-bound sealing & TDX Trust Domain &
+architectural tier \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+%% ============================================================
+\section{Proposed Security-Test Suite}
+\label{sec:tests}
+%% ============================================================
+To make security validation repeatable across infrastructure changes, we
+propose a post-deployment test suite designed to be invoked after
+\texttt{terraform apply} and before promotion to production. The suite
+separates four categories of validation: (1) network, vulnerability, and
+bounded API-regression tests; (2) functional invariants of the released
+TPM, Vault, ZTNA, and authentication-envelope paths; (3) planned
+resilience, availability, and boundary tests (family~D) introduced in
+this revision; and (4) planned validation cases for the stronger
+TPM-delegated HMAC, SGX, and TDX architectural tiers.
+
+\textbf{Traceability rule:} every leaf of the Defense Tree
+(Fig.~\ref{fig:tree}) and every claim of
+Sections~\ref{sec:arch}--\ref{sec:roadmap} must map to at least one
+suite entry. This rule closes the threat--control--test
+loop~\cite{bistarelli2006defense} and protects future revisions from
+asserting properties that are never exercised.
+Table~\ref{tab:suite} identifies the security objective of each test,
+its observable pass criterion, and its status. The ATT\&CK identifiers
+organize the security context of the tests; they do not imply that every
+test executes the complete host-level technique. Entries D1--D8 are
+introduced by this revision.
+
+\begin{table*}[!t]
+\centering
+\caption{Proposed Post-Deployment Security-Test Suite (family~D added)}
+\label{tab:suite}
+\scriptsize
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{@{}llXXl@{}}
+\toprule
+\textbf{ID} & \textbf{Test} &
+\textbf{Security objective / ATT\&CK context} & \textbf{Pass criterion}
+& \textbf{Status} \\
+\midrule
+A1 & Port/service discovery vs.\ PPGIA96 (Nmap) & Direct service
+exposure; T1046/T1021 & No inbound application port reachable;
+ZTNA-only access & prototype \\
+A2 & Authenticated vulnerability scan (OpenVAS/GVM) & Baseline hygiene &
+No unresolved high/critical finding & prototype \\
+A3 & LLM API regression (cloud model) & Bounded ATT\&CK-inspired
+scenarios & Bypass rate with CIs & prototype \\
+A4 & LLM API regression (on-prem Ollama) & Same scenarios, on-premises &
+Bypass rate reported; data stays local & prototype \\
+B1 & Unseal attempt after PCR mismatch & Measured boot; T1542 & TPM
+refuses unseal; client aborts & prototype \\
+B2 & Timestamp skew / manipulated clock & Freshness; T1550 &
+Out-of-skew envelopes rejected & prototype \\
+B3 & Envelope replay within/after window & Replay; T1550 & Duplicate
+nonce rejected & prototype \\
+B4 & Vault read without authorized token & Unauthorized access; T1552 &
+HTTP 403; seed unreadable & prototype \\
+B5 & Seed-at-rest inspection & Plaintext persistence; T1552 & No
+plaintext seed found & prototype \\
+B6 & ZTNA session expiry and re-auth & Session persistence; T1078 &
+Expired session denied & prototype \\
+B7 & Out-of-context access with captured material & Reachability;
+T1021/T1550 & Not reachable outside authorized identity & prototype \\
+B8 & Envelope disclosure/replay/tampering/mode & Integrity/replay;
+T1040/T1550 & OTP absent; tampered/stale rejected; plain refused &
+prototype \\
+\textbf{D1} & \textbf{Server-side PCR mismatch unseal} & \textbf{Boot
+integrity; T1542} & \textbf{Initializer aborts; Vault stays sealed; no
+share on disk} & \textbf{planned} \\
+\textbf{D2} & \textbf{Raft failover + unseal RTO} &
+\textbf{Availability; mitigates T1499} & \textbf{Leader elected and
+unsealed ${\sim}300$~ms; RTO reported}\m & \textbf{planned} \\
+\textbf{D3} & \textbf{Envelope flooding / endpoint DoS} &
+\textbf{Endpoint DoS; T1499} & \textbf{Bounded queues; no disclosure;
+p95 bounded} & \textbf{planned} \\
+\textbf{D4} & \textbf{Fail-secure edge (selftest + entropy)} &
+\textbf{Tamper-evident edge} & \textbf{Abort on TPM failure; mailbox
+revocation} & \textbf{planned} \\
+\textbf{D5} & \textbf{Kill initializer / TPM resource manager} &
+\textbf{Defense impairment; T1562 (tactic in v19)} & \textbf{Visible
+denial, not silent bypass; audit logged} & \textbf{planned} \\
+\textbf{D6} & \textbf{Container hardening posture} & \textbf{Escape
+preconditions; T1611/T1613} & \textbf{Non-root, RO FS, no
+\texttt{docker.sock}, caps dropped, seccomp} & \textbf{planned} \\
+\textbf{D7} & \textbf{Cross-channel replay (REST/MQTT)} & \textbf{Replay
+across paths; T1550} & \textbf{Shared store (Redis) rejects nonce on
+second channel} & \textbf{planned} \\
+\textbf{D8} & \textbf{Clock manipulation at client} & \textbf{Freshness
+under clock attack; T1550} & \textbf{Uncorroborated time rejected;
+drift logged} & \textbf{planned} \\
+C1 & SGX attestation of initializer (high tier) & Initializer identity &
+Approved enclave verified before unseal & planned \\
+C2 & TDX attestation + vTPM policy (critical tier) & Confidential-VM
+identity & Approved TD measurement and vTPM PCR policy verified &
+planned \\
+C3 & TPM-delegated HMAC non-exportability & Key-exposure reduction;
+T1003/T1552 & HMAC via TPM handle; key non-exportable & planned \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\subsection{Defense Tree: Formalizing the Threat--Control--Test Mapping}
+The threat model and the proposed test suite are connected through a
+Defense Tree, following the countermeasure-oriented representation of
+Bistarelli et al.~\cite{bistarelli2006defense}. Fig.~\ref{fig:tree} maps
+the security properties claimed for the released path to the controls
+that support them and to the corresponding validation cases in
+Table~\ref{tab:suite}. Solid nodes represent properties of the released
+paths; dashed nodes represent stronger architectural extensions requiring
+additional validation. The new family-D leaves extend the tree under
+availability and defense-impairment goals, and every new leaf states its
+validating test. All gates are AND; SGX and TDX remain mutually exclusive
+server-isolation alternatives.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figs/figura3.png}
+\caption{Defense Tree for the hybrid Zero Trust architecture, dual to the
+threat model of Section~\ref{sec:threat} (formalism after Bistarelli et
+al.~\cite{bistarelli2006defense}). Leaves are annotated with a security
+objective and ATT\&CK reference; validating tests are given in
+Table~\ref{tab:leaves}. All gates are AND; dashed borders mark
+non-validated nodes. \textbf{Revision: DEF-X gains sub-leaves for D1--D8
+(availability / defense-impairment / cross-channel replay).}}
+\label{fig:tree}
+\end{figure}
+\begin{table*}[!t]
+\centering
+\caption{Defense Tree Leaf Detail: Security Objective, ATT\&CK
+Reference, and Validation Status}
+\label{tab:leaves}
+\footnotesize
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{@{}lXXll@{}}
+\toprule
+\textbf{Node} & \textbf{Countermeasure} &
+\textbf{Security objective / ATT\&CK} & \textbf{Test} & \textbf{Status} \\
+\midrule
+L1.1 & Non-exportable TPM HMAC key & Reduce runtime key extraction;
+T1003/T1552 & C3 & planned \\
+L1.2 & PCR-bound sealing & Refuse release after boot change; T1542 &
+B1, \textbf{D1} & prototype / \textbf{planned} \\
+L1.3 & TEE isolation: SGX (high) or TDX (critical) & Protect memory
+after host compromise; T1068 & C1/C2 & planned \\
+L2.1 & Vault policy scoping & Deny unauthorized reads; T1552 & B4 &
+prototype \\
+L2.2 & TPM-assisted automated unseal & Remove manual Secret Zero;
+availability & provisioning/RTO\,-\,D2 & prototype / \textbf{planned} \\
+L2.3 & No root token in runtime & Limit privilege/reuse; T1552/T1078 &
+config inspection, D5 & prototype / \textbf{planned} \\
+L3.1 & Outbound-only connector & Reduce discovery; T1046/T1021 & A1 &
+prototype \\
+L3.2 & Per-identity resource policy & Deny off-context access;
+T1021/T1550 & B7 & prototype \\
+L3.3 & Session expiry + re-auth (7d) & Limit persistence; T1078 & B6 &
+prototype \\
+X.1 & On-the-wire HMAC envelope & Hide OTP, detect tampering;
+T1040/T1550 & B8 & prototype \\
+X.2 & Window/timestamp/nonce cache & Reject stale/repeated; T1550 &
+B2/B3/B8, \textbf{D7/D8} & prototype / \textbf{planned} \\
+\textbf{X.4} & \textbf{Fail-secure edge (selftest, entropy)} &
+\textbf{Abort on tamper; revoke via mailbox} & \textbf{D4} &
+\textbf{planned} \\
+\textbf{X.5} & \textbf{Availability (Raft HA + RTO, DoS drain)} &
+\textbf{T1499 mitigation; HA continuity} & \textbf{D2/D3} &
+\textbf{planned} \\
+\textbf{X.6} & \textbf{Impairment detection (initializer/TPM manager)} &
+\textbf{T1562: deny visibly on control failure} & \textbf{D5} &
+\textbf{planned} \\
+\textbf{X.7} & \textbf{Container boundary hardening} &
+\textbf{T1611/T1613 preconditions} & \textbf{D6} & \textbf{planned} \\
+Meta & Post-deploy regression suite & Detect configuration drift & all &
+regression orchestration \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+%% ============================================================
+\section{Evaluation}
+\label{sec:eval}
+%% ============================================================
+The evaluation combines three forms of evidence: software-based
+execution using \texttt{swtpm} and Ollama, direct measurements collected
+from the reference prototype on a controlled testbed, and analytical
+estimates for components not instantiated in the current environment.
+Directly measured values are marked \m; analytically estimated values
+are marked \e.
+
+\subsection{Bounded LLM-Assisted API Regression Campaign}
+We evaluate the application-facing surface using a locally executed
+Llama~3.1 model through Ollama, restricted to the tools
+\texttt{http\_request} and \texttt{encode\_payload}, with 5--10
+interaction turns per run and 100 runs per scenario. No bypass was
+observed in the hybrid configuration across five scenarios and 500 runs
+(95\% Wilson-score upper bound~\cite{wilson1927} ${\approx}3.7$\% per
+scenario). The software-only baseline produced a mean observed bypass
+rate of 18.4\% (Table~\ref{tab:llm}).
+
+\begin{table}[!t]
+\centering
+\caption{ATT\&CK-Inspired Bounded API-Regression Results ($n{=}100$ per
+scenario; 500 runs)}
+\label{tab:llm}
+\footnotesize
+\begin{tabularx}{\columnwidth}{@{}lXll@{}}
+\toprule
+\textbf{Ref.} & \textbf{Bounded scenario objective} & \textbf{Baseline}
+& \textbf{Hybrid [95\% CI]} \\
+\midrule
+T1078 & Reuse captured/guessed material via API & 8\% &
+0\% [0\%, 3.7\%] \\
+T1068 & Privilege/scope escalation & 15\% & 0\% [0\%, 3.7\%] \\
+T1003 & Recover auth material via API artifacts & 22\% &
+0\% [0\%, 3.7\%] \\
+T1552 & Discover/use exposed credentials & 35\% & 0\% [0\%, 3.7\%] \\
+T1021 & Pivot to another protected service & 12\% & 0\% [0\%, 3.7\%] \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{IoT Prototype and TPM Conformance}
+TPM conformance (SHA-256, HMAC, NV counters, PCR operations) was
+validated with the Embedded Linux TPM Toolbox (ELTT2);
+Table~\ref{tab:iot} reports the prototype results.
+
+\begin{table}[!t]
+\centering
+\caption{IoT Prototype Test Results}
+\label{tab:iot}
+\footnotesize
+\begin{tabularx}{\columnwidth}{@{}lllX@{}}
+\toprule
+\textbf{Test case} & \textbf{Platform} & \textbf{TPM} &
+\textbf{Result} \\
+\midrule
+Boot-time unseal & RPi~4 & SLB9670 & OK; ${\sim}280$~ms\e \\
+TOTP under load & RPi~5 & swtpm & OK; ${\sim}68$~ms avg\e \\
+PCR enforcement & ARM64 & fTPM & Tampered boot blocked\m \\
+TOTP replay window & all & phys.+virt. & Stale code rejected outside
+$\pm 1$ step\m \\
+Offline sealed cred. & RPi~4 & SLB9670 & 24~h TTL enforced\e \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Provisioning Time of the Full Infrastructure}
+Table~\ref{tab:prov} decomposes the provisioning budget. The
+TPM-assisted automated unseal removes the manual multi-minute step from
+the recovery path; the sub-second RTO remains an analytical estimate, to
+be promoted to measurement under test D2 in a Raft-clustered deployment
+(Section~\ref{sec:roadmap}-A).
+
+\begin{table}[!t]
+\centering
+\caption{Provisioning Budget for the PPGIA96 Production Stack}
+\label{tab:prov}
+\footnotesize
+\begin{tabularx}{\columnwidth}{@{}Xll@{}}
+\toprule
+\textbf{Phase} & \textbf{Cold (first run)} & \textbf{Warm (cached)} \\
+\midrule
+Image pull + local builds & ${\sim}3$--6 min\e & 0~s (cached) \\
+Container start to healthy & ${\sim}15$--30 s\e & ${\sim}15$--30 s\e \\
+Vault \texttt{sys/init} (5/3 shares) & ${\sim}1$--2 s\e & --- \\
+TPM seal of shares + token & ${\sim}12.2$~ms/obj\m & --- \\
+TPM-assisted unseal (RTO) & ${\sim}300$~ms\e & ${\sim}300$~ms\e \\
+ZTNA connector register & ${\sim}2$--5 s\e & ${\sim}2$--5 s\e \\
+\textbf{Total to production} & \textbf{${\sim}3.5$--6.5 min\e} &
+\textbf{${\sim}25$--45 s\e} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Secret-Retrieval Latency on the Hot Path}
+Table~\ref{tab:latency} reports the results over 20{,}000 iterations for
+the in-process operations. The dominant cost is a single cold Vault read
+per device; every subsequent retrieval is a warm cache hit at
+sub-microsecond cost, so seed retrieval is effectively free after the
+first authentication.
+
+\begin{table}[!t]
+\centering
+\caption{Secret-Retrieval and OTP Latency (20{,}000 iterations)}
+\label{tab:latency}
+\footnotesize
+\begin{tabularx}{\columnwidth}{@{}Xlll@{}}
+\toprule
+\textbf{Operation} & \textbf{Mean} & \textbf{p95} & \textbf{Source} \\
+\midrule
+TOTP generation (client) & 0.009 ms & 0.009 ms & \texttt{pyotp.now()}\m \\
+TOTP verification (server) & 0.018 ms & 0.019 ms &
+\texttt{pyotp.verify}\m \\
+Seed read --- warm (cache) & 0.0002 ms & 0.0003 ms & in-process cache\m \\
+Seed read --- cold (Vault KV) & ${\sim}8$--12 ms & ${\sim}15$ ms &
+\texttt{hvac} KV v2 LAN\e \\
+TPM health check & 6.98 ms & 7.98 ms & \texttt{tpm2\_getrandom}\m \\
+TPM seed provisioning (once) & 12.22 ms & --- &
+\texttt{createprimary}+\texttt{seal}\m \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Performance Overhead by Protection Tier}
+Table~\ref{tab:overhead} places the measurements in end-to-end context.
+The projected tiers add roughly 75--105 ms relative to the software-only
+figures, while the estimated TPM-assisted unseal reduces Vault RTO by
+${\approx}99.8$\%.
+
+\begin{table}[!t]
+\centering
+\caption{Performance Overhead by Protection Tier (projected)}
+\label{tab:overhead}
+\footnotesize
+\begin{tabularx}{\columnwidth}{@{}Xlllll@{}}
+\toprule
+\textbf{Operation} & \textbf{SW-only} & \textbf{TPM} & \textbf{SGX} &
+\textbf{TDX} & \textbf{Added} \\
+\midrule
+TOTP generation & ${\sim}2$ ms & ${\sim}65$ ms & ${\sim}85$
+ms$^{\dagger}$ & ${\sim}70$ ms$^{\dagger}$ & +63--83 ms \\
+Vault auth flow & ${\sim}45$ ms & ${\sim}110$ ms & ${\sim}130$
+ms$^{\dagger}$ & ${\sim}115$ ms$^{\dagger}$ & +65--85 ms \\
+End-to-end nIA & ${\sim}120$ ms & ${\sim}195$ ms & ${\sim}225$
+ms$^{\dagger}$ & ${\sim}205$ ms$^{\dagger}$ & +75--105 ms \\
+Automated-unseal RTO & ${\sim}3$ min & ${\sim}300$ ms & ${\sim}350$
+ms$^{\dagger}$ & ${\sim}320$ ms$^{\dagger}$ & $\mathbf{-99.8\%}$ \\
+\bottomrule
+\end{tabularx}
+\vspace{2pt}
+\raggedright\scriptsize $^{\dagger}$\,Estimated from published SGX/TDX
+overhead~\cite{coppolino2025tee} and Gramine benchmarks; software-path
+components measured directly (Table~\ref{tab:latency}).
+\end{table}
+
+%% ============================================================
+\section{Resilience, High Availability, and Post-Quantum Roadmap}
+\label{sec:roadmap}
+%% ============================================================
+This section extends the architecture from a correctly-functioning
+prototype to an operationally resilient system: how Vault survives the
+loss of a node without manual ceremony, how edge devices fail securely
+under hardware faults, and how the cryptographic core migrates to
+post-quantum primitives under crypto-agility constraints.
+
+\subsection{Vault High Availability and TPM-Assisted Auto-Unseal}
+To transform the single-server prototype into a fault-tolerant
+production service, the architecture evolves from a \emph{Vault
+Standalone} to a \emph{Vault High-Availability Cluster} using the
+integrated \textbf{Raft consensus backend}~\cite{ongaro2014raft}. A
+cluster of three or five Vault nodes replicates the state through a Raft
+log. If the leader fails, a new election typically completes around
+300~ms (tunable via heartbeat timeouts), resulting in a Recovery Time
+Objective (RTO) that is imperceptible to client applications.
+
+Each Raft-cluster node is sealed independently; the \texttt{vault-init}
+initializer therefore queries the local TPM~2.0 device to recover the
+Shamir shares and automatically unseals the newly elected leader.
+Because the unseal keys are anchored in PCRs~0 and~7 of the node-local
+TPM, a node whose firmware or Secure-Boot state was modified after the
+last successful boot refuses to unseal, and the cluster proceeds without
+it---preserving both \textbf{availability} and \textbf{measured-boot
+integrity}. The combination of Raft failover (${\sim}300$~ms) with
+TPM-assisted unseal (${\sim}300$~ms projected) yields an end-to-end
+recovery within the sub-second envelope summarized in
+Table~\ref{tab:comparison}.
+
+Redundancy also removes the single point of failure during seal-key
+rotation and policy updates. The operational cost is Raft replication
+latency on writes; within the LAN-bounded ZTNA context, this is
+negligible relative to the measured KV-v2 cold read
+(Table~\ref{tab:latency}). Test~D2 operationalizes the resulting SLO:
+Vault RTO drops from ${\sim}3$~minutes to ${\sim}300$~ms (projected\e,
+$-99.8$\%).
+
+\subsection{Fail-Secure at the Edge}
+Unattended devices must not become persistent anchors for an attacker
+after a fault or a physical tamper event. The \texttt{iot-tpm} edge
+agent therefore enforces fail-secure behavior with three primitives:
+\begin{itemize}
+\item \textbf{Boot self-test}: on initialization the agent executes
+\texttt{tpm2\_selftest}; any algorithm-digest mismatch aborts the ZTNA
+session before authentication is attempted.
+\item \textbf{Entropy validation}: the agent samples
+\texttt{tpm2\_getrandom} and enforces a minimum-length and
+distribution sanity check. On entropy failure the agent aborts
+HMAC-envelope generation and signals the application hub.
+\item \textbf{Policy integrity}: a PCR-mismatch refusal (PCR~0/7) is
+terminal for the session; a Vault mailbox entry revokes the
+\texttt{otp\_secret} read-writes for the offending \texttt{device\_id}
+until a manual re-enrollment procedure completes.
+\end{itemize}
+Physical and microarchitectural tampering remain outside the evaluated
+threat model (Section~\ref{sec:disc}); the fail-secure mechanisms above
+govern the software-observable evidence of such events. Test~D4
+validates the abort path.
+
+\subsection{Post-Quantum Cryptography Roadmap (Crypto-Agile)}
+Our transition strategy follows established PQC-migration guidance:
+quantum-capable adversaries can already harvest encrypted traffic today
+for later decryption (the Harvest-Now-Decrypt-Later model), and the NIST
+standardization process---which published FIPS~203 (ML-KEM) and FIPS~204
+(ML-DSA) in 2024, and SP~800-208 for stateful hash-based
+signatures---provides the algorithmic core of the
+migration~\cite{fips203,fips204,nist800208}. Network standards are
+likewise evolving toward post-quantum handshakes; see RFC~8784 for
+mixing pre-shared keys into IKEv2 for post-quantum
+security~\cite{rfc8784}.
+
+Rather than a one-shot algorithm swap, we adopt \textbf{crypto-agility}
+as an architectural property: the system must (i) inventory its
+cryptographic assets (algorithms, key sizes, certificate lifetimes),
+(ii) support adding new algorithms without redesign, and (iii) retire
+weakened or obsolete primitives transparently. Because PQC algorithms
+are not drop-in replacements, migration proceeds through hybrid
+modes---for example, X25519\,+\,ML-KEM-768 for TLS transport security,
+and Ed25519\,+\,ML-DSA-44 for signatures---preserving classical strength
+while adding quantum resistance.
+At the edge, constrained devices require particular care: ML-DSA public
+keys exceed the ${\approx}10$~KB NVRAM of standard TPM~2.0 chips, and
+private-key residency in NVRAM is impractical for PQC-size material. The
+IoT migration therefore prefers \textbf{off-chip sealed storage with
+PCR-bound policies} rather than on-chip key residency, consistent with
+embedded PQC deployment experience~\cite{saucedo2020pqc}.
+Firmware-signing and OTA-update paths adopt stateful hash-based
+signatures (LMS/XMSS per SP~800-208) for boot-chain integrity;
+SPHINCS$^+$ remains stateless and NIST-selected but with higher
+signature cost.
+
+Table~\ref{tab:pqc} summarizes the migration mapping.
+
+\begin{table*}[!t]
+\centering
+\caption{Post-Quantum Migration Mapping (Roadmap)}
+\label{tab:pqc}
+\footnotesize
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{@{}XllXX@{}}
+\toprule
+\textbf{Asset (current)} & \textbf{PQC target} & \textbf{Mode} &
+\textbf{TPM/NVRAM impact} & \textbf{Test hook} \\
+\midrule
+TLS session keys (ECDHE) & ML-KEM-768 (FIPS~203) & Hybrid X25519 +
+ML-KEM & No on-TPM residency; handshake in TEE & Family~E: hybrid TLS
+regression \\
+Envelope MAC (HMAC-SHA256) & Unchanged (symmetric) & n/a
+(Grover-resistant at 256-bit) & None & D8 \\
+Device identity signatures (ECDSA) & ML-DSA-44 (FIPS~204) & Hybrid
+Ed25519 + ML-DSA & Exceeds ${\sim}10$~KB NVRAM; sealed blobs off-chip &
+Family~E: sig-size/NVRAM \\
+Firmware/OTA integrity & LMS/XMSS (SP~800-208); SPHINCS$^+$ later &
+Hash-based signing in initramfs & PCR-bound boot chain extended &
+Family~E: boot-chain verify \\
+IKEv2 pre-shared keys (if used) & RFC~8784 PPK mixing & Upgrade path &
+Interface only & Family~E: IKE regression \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+%% ============================================================
+\section{Discussion}
+\label{sec:disc}
+%% ============================================================
+\subsection{Limitations of the LLM Regression Harness}
+The LLM campaign provides reproducible API-level regression testing
+after each \texttt{terraform apply}, but it is not a substitute for a
+host-capable penetration test. A 0\% bypass means no bypass under the
+stated prompt, tools, turn budget, and success criteria; at $n{=}100$
+the 95\% Wilson upper bound is 3.7\%, not absolute zero. Results reflect
+one model (Llama~3.1); offensive capability varies across
+models~\cite{muzsai2024hacksynth,gioacchini2024autopenbench,bhatt2024cyberseceval}.
+
+\textbf{ATT\&CK v19 alignment:} MITRE ATT\&CK v19 (April 2026) promoted
+\emph{Impair Defenses} (formerly technique T1562) to a tactic. Our
+mapping keeps the v18-style identifier T1562 for continuity with the
+shipped test suite, but readers targeting v19 should resolve the mapping
+through the tactic; the operational assertion remains unchanged.
+
+\subsection{Threats to Validity}
+\emph{Construct validity.} Part of Table~\ref{tab:overhead} is
+analytically estimated from vendor documentation and independent TEE
+benchmarks~\cite{kuvaiskii2024graminetdx,coppolino2025tee}; promoting
+the alternative SGX and TDX tiers to direct measurements on their
+respective hardware is planned. The bounded LLM campaign measures
+API/policy bypasses, not execution of complete host-level ATT\&CK
+techniques.
+\emph{Internal validity.} The released TOTP path unseals the seed into
+client memory and caches it in server memory; concurrent root-level
+memory inspection can therefore recover it. The TPM-delegated HMAC path
+and the SGX/TDX tiers are the intended remedies, not yet directly
+measured. The replay cache of the HMAC envelope is an in-memory,
+per-process structure; a multi-worker deployment requires a shared store
+(e.g., Redis), and binding the envelope to the transport channel (e.g.,
+via TLS exporter material) would further exclude cross-connection replay
+(test~D7).
+\emph{External validity.} The evaluation ran on a single institutional
+testbed (PPGIA96/PPGIA95) with one LLM adversary.
+\emph{Residual hardware risk.} TPM-FAIL-style timing attacks target
+TPM-resident ECDSA signing~\cite{moghimi2020tpmfail}; our design uses
+the TPM for sealing and keyed hashing, which changes but does not
+eliminate the hardware attack surface. SGX remains exposed to its own
+transient-execution risk~\cite{vanbulck2018foreshadow}; TDX is an
+alternative confidential-VM tier, not a nested mitigation for an SGX
+enclave~\cite{cheng2023tdx}.
+
+\subsection{Two-Channel MFA for IoT}
+Unattended devices combine a TPM-bound identity (Channel~1,
+non-cloneable) with an out-of-band approval (Channel~2). Both must
+succeed within a 30~s binding window aligned to the RFC~6238 time-step.
+An attacker stealing a device must defeat or bypass the TPM-bound
+assertion under the stated physical-attack
+exclusion~\cite{halderman2008coldboot} and compromise the operator's
+out-of-band channel, a multi-vector attack exceeding most adversary
+models.
+
+\subsection{Supply-Chain Integrity and Reproducibility}
+Because the entire stack is declared as code with explicit image tags
+(\texttt{vault:1.13.3}, \texttt{twingate/connector:1},
+\texttt{eclipse-mosquitto:2}), its intended component versions can be
+reviewed and version-controlled. Image tags are mutable; stronger
+reproducibility requires referencing container images by digest, signing
+images and Terraform plans with
+Sigstore/\texttt{cosign}~\cite{newman2022sigstore}, and storing the
+attestations alongside the TPM PCR evidence.
+
+\subsection{Toward Continuous, Standards-Based Attestation}
+The current design verifies platform state implicitly through PCR-bound
+sealing at unseal time. A natural evolution is explicit, continuous
+remote attestation following the IETF RATS
+architecture~\cite{rfc9334}: agents such as Keylime provide runtime
+integrity monitoring backed by TPM quotes~\cite{ruffin2025keylime}, and
+feeding such evidence into the ZTNA policy engine would turn Layer~3
+access decisions into attestation-gated
+ones~\cite{thijsman2024kubernetes,emran2025tpm5g}; post-quantum
+attestation schemes~\cite{eckel2025pqcattestation} and stateful,
+LLM-assisted MQTT authentication~\cite{jamil2026mqtt} chart the
+longer-term IoT roadmap.
+
+\subsection{Practical Considerations}
+Standard TPM~2.0 chips offer roughly 10~KB of NVRAM, requiring careful
+index allocation; post-quantum key material
+(Section~\ref{sec:roadmap}-C) makes off-chip sealed storage the default.
+Intel deprecated SGX on 11th/12th-gen consumer CPUs, though it remains
+on server-class Xeon. Twingate requires connectivity to its cloud
+controller; self-hosted equivalents (NetBird, Pomerium) preserve the
+IBNP methodology at different trust trade-offs.
+
+%% ============================================================
+\section{Conclusion}
+\label{sec:concl}
+%% ============================================================
+We presented a hybrid Zero Trust architecture for non-interactive
+authentication in IaC and IoT that combines TPM-bound at-rest
+protection, TPM-assisted automated Vault unseal, an HMAC authentication
+envelope, and an identity-based network perimeter. The released
+reference implementation avoids plaintext seed persistence and enforces
+measured-boot and network-context constraints, but it transiently
+exposes the seed in process memory; complete resistance to concurrent
+root-level credential dumping is therefore not claimed for the software
+path.
+
+We characterized provisioning and secret-retrieval costs, proposed a
+post-deployment security-invariant suite, and reported a bounded,
+ATT\&CK-inspired LLM API-regression campaign. No bypass was observed in
+the hybrid scenarios tested by that harness.
+This revision further specifies the operational evolution of the
+architecture: a Raft-clustered Vault tier with TPM-assisted automated
+unseal targeting ${\sim}300$~ms recovery, fail-secure edge behavior with
+hardware self-tests and entropy validation, and a crypto-agile
+post-quantum roadmap mapping current assets to FIPS~203 (ML-KEM),
+FIPS~204 (ML-DSA), and SP~800-208 hash-based signatures through hybrid
+transition modes. Direct hardware-HMAC measurements, separate SGX and
+TDX experiments, host-capable adversary testing, D-family test
+execution, and production-scale validation remain the primary items of
+future work. All source code, configuration, and scripts are available
+at \url{https://github.com/juarez1972/app-tpm}.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references_rev3}
+
+\end{document}
