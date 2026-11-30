@@ -40,6 +40,7 @@ set -euo pipefail
 TPM_DATA_DIR="${TPM_DATA_DIR:-./tpm-data}"
 TCTI="${TPM2TOOLS_TCTI:-device:/dev/tpmrm0}"
 SRK_HANDLE="${TPM_SRK_HANDLE:-0x81010001}"
+PCR_POLICY="${TPM_PCR_POLICY-sha256:0,7}"   # vazio = objeto selado sem política PCR
 TOKEN_BASENAME="${TOKEN_BASENAME:-root_token}"
 
 QUIET=0
@@ -77,7 +78,7 @@ fi
 if [ "${QUIET}" -eq 0 ]; then
   printf 'TOKEN (%s): ' "${TOKEN_BASENAME}"
 fi
-tpm2_unseal -c "${CTX}" --tcti "${TCTI}"
+tpm2_unseal -c "${CTX}" ${PCR_POLICY:+-p "pcr:${PCR_POLICY}"} --tcti "${TCTI}"
 if [ "${QUIET}" -eq 0 ]; then
   echo
 fi

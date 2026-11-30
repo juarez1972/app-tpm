@@ -37,7 +37,7 @@ import hashlib
 from typing import Optional
 
 # ── Tunables (kept in sync with the agents via .env) ─────────────────────────
-DEFAULT_TS_SKEW = 90          # max |now - ts| accepted, in seconds
+DEFAULT_TS_SKEW = 60          # max |now - ts| accepted, in seconds (= TOTP step X, so W = 1 covers it)
 NONCE_BYTES = 16              # 128-bit single-use nonce
 _SEP = "|"                    # field separator inside the MAC pre-image
 
@@ -100,9 +100,9 @@ def open_and_verify(
 
     Steps:
       1. Reject if required fields are missing or the timestamp skew is too large.
-      2. Reject replayed nonces (if a ReplayCache is provided).
-      3. For each TOTP code valid in [-valid_window, +valid_window] steps,
+      2. For each TOTP code valid in [-valid_window, +valid_window] steps,
          recompute the expected MAC and compare in constant time.
+      3. After a match, reject replayed nonces (if a ReplayCache is provided).
 
     `totp` is a pyotp.TOTP instance already bound to the device seed/interval.
     Returns True only if the envelope authenticates a currently valid code.
@@ -118,14 +118,13 @@ def open_and_verify(
     if abs(now - ts) > ts_skew:
         return False
 
-    if replay_cache is not None and not replay_cache.check_and_store(nonce):
-        return False
-
     # Enumerate candidate codes across the accepted time window and match MACs.
     step = getattr(totp, "interval", 60)
     for drift in range(-valid_window, valid_window + 1):
         candidate = totp.at(now + drift * step)
         expected = _mac(seed, candidate, nonce, ts)
         if hmac.compare_digest(expected, mac):
-            return True
+            # Record the nonce only after a MAC match, so unauthenticated
+            # envelopes cannot fill the cache; reject if already seen.
+            return replay_cache is None or replay_cache.check_and_store(nonce)
     return False

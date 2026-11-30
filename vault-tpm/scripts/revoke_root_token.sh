@@ -50,6 +50,7 @@ VAULT_ADDR="${VAULT_ADDR:-http://127.0.0.1:8201}"
 TPM_DATA_DIR="${TPM_DATA_DIR:-${PROJECT_DIR}/tpm-data}"
 TCTI="${TPM2TOOLS_TCTI:-device:/dev/tpmrm0}"
 SRK_HANDLE="${TPM_SRK_HANDLE:-0x81010001}"
+PCR_POLICY="${TPM_PCR_POLICY-sha256:0,7}"   # vazio = sem política PCR
 APP_POLICY_NAME="${APP_POLICY_NAME:-app-policy}"
 APP_POLICY_FILE="${APP_POLICY_FILE:-${PROJECT_DIR}/scripts/setup_vault_policies.hcl}"
 APP_TOKEN_TTL="${APP_TOKEN_TTL:-768h}"
@@ -186,15 +187,20 @@ export VAULT_TOKEN="${SAVED_ROOT}"
 # ---------------------------------------------------------------------------
 info "selando o app-token no TPM (app_token.enc)…"
 APP_ENC="${TPM_DATA_DIR}/app_token.enc"
-TMP_IN="$(mktemp /tmp/app-token.XXXXXX)"
-printf '%s' "${APP_TOKEN}" > "${TMP_IN}"
+POLICY_ARGS=()
+if [ -n "${PCR_POLICY}" ]; then
+  POLICY_FILE="$(mktemp)"
+  tpm2_createpolicy --policy-pcr -l "${PCR_POLICY}" -L "${POLICY_FILE}" -Q --tcti "${TCTI}"
+  POLICY_ARGS=(-L "${POLICY_FILE}")
+fi
 seal_ok=0
-if tpm2_create -C "${SRK_HANDLE}" -u "${APP_ENC}.pub" -r "${APP_ENC}.priv" \
-     -i "${TMP_IN}" -Q --tcti "${TCTI}" 2>/dev/null; then
+# token via stdin: nunca é gravado em disco em texto claro
+if printf '%s' "${APP_TOKEN}" | tpm2_create -C "${SRK_HANDLE}" "${POLICY_ARGS[@]}" \
+     -u "${APP_ENC}.pub" -r "${APP_ENC}.priv" -i - -Q --tcti "${TCTI}" 2>/dev/null; then
   printf 'TPM_SEALED_v2\n' > "${APP_ENC}"
   seal_ok=1
 fi
-rm -f "${TMP_IN}"
+[ -n "${POLICY_FILE:-}" ] && rm -f "${POLICY_FILE}"
 tpm2_flushcontext -t --tcti "${TCTI}" >/dev/null 2>&1 || true
 if [ "${seal_ok}" -eq 1 ]; then
   ok "app-token selado no TPM -> ${APP_ENC} (recupere com get_root_token.sh apontando p/ este base)."

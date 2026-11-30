@@ -25,6 +25,8 @@
 #   TPM_DATA_DIR       (default: ./tpm-data)    onde ficam os blobs selados
 #   TPM_SRK_HANDLE     (default: 0x81010001)    handle do SRK persistente
 #   TPM2TOOLS_TCTI     (default: device:/dev/tpmrm0)
+#   TPM_PCR_POLICY     (default: sha256:0,7)    PCRs da política de selamento
+#                                                (vazio = sem política PCR; só p/ dev)
 #   OTP_SECRET         (opcional)               reutiliza um segredo já existente
 #   REGISTER_IN_VAULT  (default: auto)          auto|yes|no — registrar no Vault
 #   VAULT_ADDR         (default: http://127.0.0.1:8200)
@@ -39,6 +41,7 @@ set -euo pipefail
 DEVICE_ID="${DEVICE_ID:-device-001}"
 TPM_DATA_DIR="${TPM_DATA_DIR:-./tpm-data}"
 SRK_HANDLE="${TPM_SRK_HANDLE:-0x81010001}"
+PCR_POLICY="${TPM_PCR_POLICY-sha256:0,7}"
 TCTI="${TPM2TOOLS_TCTI:-device:/dev/tpmrm0}"
 REGISTER_IN_VAULT="${REGISTER_IN_VAULT:-auto}"
 VAULT_ADDR="${VAULT_ADDR:-http://127.0.0.1:8200}"
@@ -95,15 +98,26 @@ fi
 PUB="${TPM_DATA_DIR}/${DEVICE_ID}_otp.enc.pub"
 PRIV="${TPM_DATA_DIR}/${DEVICE_ID}_otp.enc.priv"
 
+# Política PCR: o unseal só é liberado se os PCRs (default 0 e 7) tiverem os
+# mesmos valores medidos no momento do selamento (boot medido).
+POLICY_ARGS=()
+if [ -n "${PCR_POLICY}" ]; then
+  POLICY_FILE="$(mktemp)"
+  tpm2_createpolicy --policy-pcr -l "${PCR_POLICY}" -L "${POLICY_FILE}" -Q
+  POLICY_ARGS=(-L "${POLICY_FILE}")
+  info "política PCR de selamento: ${PCR_POLICY}"
+fi
+
 info "selando o segredo no TPM…"
 # -i - lê o input do stdin (o segredo nunca toca o disco em texto claro)
-if printf '%s' "${SECRET}" | tpm2_create -C "${SRK_HANDLE}" \
+if printf '%s' "${SECRET}" | tpm2_create -C "${SRK_HANDLE}" "${POLICY_ARGS[@]}" \
       -u "${PUB}" -r "${PRIV}" -i - -Q; then
   ok "segredo selado em ${PUB} / ${PRIV}."
 else
   err "tpm2_create falhou ao selar o segredo."
   exit 2
 fi
+[ -n "${POLICY_FILE:-}" ] && rm -f "${POLICY_FILE}"
 tpm2_flushcontext -t >/dev/null 2>&1 || true
 
 # ── 5. Registrar no Vault do servidor (opcional) ──────────────────────────────

@@ -40,6 +40,8 @@ OUTPUT_DIR = os.getenv("TPM_DATA_DIR", "/app/tpm-data")
 
 TCTI = os.getenv("TPM2TOOLS_TCTI", "device:/dev/tpmrm0")
 SRK_HANDLE = os.getenv("TPM_SRK_HANDLE", "0x81010001")
+# Política PCR de selamento das shares/tokens (boot medido). Vazio = sem política.
+PCR_POLICY = os.getenv("TPM_PCR_POLICY", "sha256:0,7").strip()
 
 KEY_SHARES = int(os.getenv("UNSEAL_KEY_SHARES", "5"))
 KEY_THRESHOLD = int(os.getenv("UNSEAL_KEY_THRESHOLD", "3"))
@@ -70,7 +72,8 @@ def backoff_sleep(attempt):
 def _tpm(cmd, **kwargs):
     """Executa um comando tpm2-tools já com o TCTI correto."""
     full = cmd + ["--tcti", TCTI]
-    return subprocess.run(full, capture_output=True, timeout=kwargs.get("timeout", 30))
+    return subprocess.run(full, capture_output=True, input=kwargs.get("input"),
+                          timeout=kwargs.get("timeout", 30))
 
 
 def check_tpm():
@@ -131,14 +134,21 @@ def tpm_seal(data: bytes, out_enc: str) -> bool:
     """
     if not ensure_srk():
         return False
-    in_file = "/tmp/seal_input.bin"
     pub = f"{out_enc}.pub"
     priv = f"{out_enc}.priv"
+    policy = f"/tmp/pcr_{os.getpid()}.policy"
     try:
-        with open(in_file, "wb") as f:
-            f.write(data)
-        r = _tpm(["tpm2_create", "-C", SRK_HANDLE,
-                  "-u", pub, "-r", priv, "-i", in_file, "-Q"])
+        policy_args = []
+        if PCR_POLICY:
+            r = _tpm(["tpm2_createpolicy", "--policy-pcr", "-l", PCR_POLICY,
+                      "-L", policy, "-Q"])
+            if r.returncode != 0:
+                log(f"❌ tpm2_createpolicy falhou: {r.stderr.decode(errors='ignore')}")
+                return False
+            policy_args = ["-L", policy]
+        # O segredo vai pelo stdin: nunca é gravado em disco em texto claro.
+        r = _tpm(["tpm2_create", "-C", SRK_HANDLE, *policy_args,
+                  "-u", pub, "-r", priv, "-i", "-", "-Q"], input=data)
         if r.returncode != 0:
             log(f"❌ tpm2_create falhou: {r.stderr.decode(errors='ignore')}")
             return False
@@ -147,8 +157,9 @@ def tpm_seal(data: bytes, out_enc: str) -> bool:
             f.write(b"TPM_SEALED_v2\n")
         return True
     finally:
-        if os.path.exists(in_file):
-            os.unlink(in_file)
+        if os.path.exists(policy):
+            os.unlink(policy)
+        flush_transient()
 
 
 def tpm_unseal(out_enc: str):
@@ -164,7 +175,8 @@ def tpm_unseal(out_enc: str):
         if r.returncode != 0:
             log(f"❌ tpm2_load falhou: {r.stderr.decode(errors='ignore')}")
             return None
-        r = _tpm(["tpm2_unseal", "-c", ctx])
+        r = _tpm(["tpm2_unseal", "-c", ctx]
+                 + (["-p", f"pcr:{PCR_POLICY}"] if PCR_POLICY else []))
         if r.returncode != 0:
             log(f"❌ tpm2_unseal falhou: {r.stderr.decode(errors='ignore')}")
             return None
