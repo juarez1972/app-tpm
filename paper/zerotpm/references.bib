@@ -1,0 +1,1062 @@
+% =====================================================================
+% ZeroTPM — references.bib curado (base: references.bib da v5)
+% IEEE Transactions on Dependable and Secure Computing (TDSC)
+%
+% Curadoria de 24/10/2026, tendo o PDF rev0 (64 referências) como fonte:
+%  * Nenhuma entrada da v5 foi removida e nenhuma chave foi renomeada:
+%    todos os \cite{} da v5 continuam válidos.
+%  * Entradas com conteúdo errado foram corrigidas mantendo a chave.
+%  * Campos 'note' que repetiam ano/número foram retirados: o IEEEtran.bst
+%    imprimia a nota duplicada e com a 1a letra minúscula ("rFC", "nIST").
+%  * Bloco final: as 37 referências do rev0 que faltavam, com as chaves do
+%    bib de 13/09/2026 (o IEEEtran.bst não imprime o campo doi).
+%  * "% [rev0 n]" indica o número da referência no PDF rev0.
+% =====================================================================
+
+% [rev0 4]
+@techreport{nist_zt,
+  author       = {S. Rose and O. Borchert and S. Mitchell and S. Connelly},
+  title        = {{Zero Trust Architecture}},
+  institution  = {NIST},
+  type         = {Special Publication},
+  number       = {800-207},
+  month        = aug,
+  year         = {2020},
+  doi          = {10.6028/NIST.SP.800-207}
+}
+
+% [rev0 3]
+@article{beyondcorp,
+  author       = {R. Ward and B. Beyer},
+  title        = {{BeyondCorp: A new approach to enterprise security}},
+  journal      = {{;login:}},
+  volume       = {39},
+  number       = {6},
+  pages        = {6--11},
+  year         = {2014}
+}
+
+% [rev0 19] Conteúdo trocado pelo documento citado no rev0 (o "Whitepaper 2023"
+% da v5 não foi localizado). Chave mantida.
+@misc{hashicorp_vault,
+  author       = {{HashiCorp}},
+  title        = {{Vault documentation: Seal/Unseal}},
+  year         = {2024},
+  url          = {https://developer.hashicorp.com/vault/docs/concepts/seal}
+}
+
+% [rev0 2] Corrigido: a v5 trazia título, autores, evento (IEEE CloudNet) e
+% páginas que não correspondem ao artigo. Série correta: LNDECT, vol. 202.
+@inproceedings{oliveira2024,
+  author       = {J. Oliveira and A. O. Santin and E. K. Viegas and P. Horchulhack},
+  title        = {{A non-interactive one-time password-based method to enhance the Vault security}},
+  booktitle    = {Advanced Information Networking and Applications (AINA 2024)},
+  series       = {Lecture Notes on Data Engineering and Communications Technologies},
+  volume       = {202},
+  publisher    = {Springer},
+  address      = {Cham, Switzerland},
+  pages        = {201--213},
+  year         = {2024}
+}
+
+% [rev0 22]
+@misc{tpm2_spec,
+  author       = {{Trusted Computing Group}},
+  title        = {{TPM 2.0 Library Specification, Parts 1--4, Revision 1.59}},
+  month        = nov,
+  year         = {2019},
+  url          = {https://trustedcomputinggroup.org/resource/tpm-library-specification/}
+}
+
+% [rev0 25]
+@misc{intel_sgx,
+  author       = {V. Costan and S. Devadas},
+  title        = {{Intel SGX Explained}},
+  howpublished = {{IACR} Cryptology ePrint Archive, Paper 2016/086},
+  year         = {2016},
+  url          = {https://eprint.iacr.org/2016/086}
+}
+
+% [rev0 26] Corrigido: "Gramine ... USENIX ATC 2022, pp. 431-448" não existe.
+% O artigo citado no rev0 é o Graphene-SGX (ATC 2017). Chave mantida.
+@inproceedings{gramine_libos,
+  author       = {C.-C. Tsai and D. E. Porter and M. Vij},
+  title        = {{Graphene-SGX: A practical library OS for unmodified applications on SGX}},
+  booktitle    = {Proc. USENIX Annual Technical Conference (USENIX ATC)},
+  pages        = {645--658},
+  year         = {2017}
+}
+
+% Não vem do rev0 (o rev0 [27] é cheng2023, abaixo). Título conforme a entrada
+% 'tdxspec' do bib de 13/09; o número de documento da v5 (343754-002US) não foi
+% confirmado e saiu.
+@misc{intel_tdx,
+  author       = {{Intel Corporation}},
+  title        = {{Intel Trust Domain Extensions (Intel TDX) Module Base Architecture Specification}},
+  howpublished = {Doc. no. 348549},
+  year         = {2023},
+  url          = {https://www.intel.com/content/www/us/en/developer/tools/trust-domain-extensions/documentation.html}
+}
+
+% [rev0 55] Conteúdo trocado pelo documento citado no rev0 (o "Architectural
+% Whitepaper" da v5 não foi localizado). Chave mantida.
+@misc{twingate_ztna,
+  author       = {{Twingate}},
+  title        = {{Deploy a Connector via Docker}},
+  year         = {2024},
+  url          = {https://www.twingate.com/docs/docker}
+}
+
+% [rev0 42]
+@techreport{rfc6238_totp,
+  author       = {D. M'Raihi and S. Machani and M. Pei and J. Rydell},
+  title        = {{TOTP: Time-Based One-Time Password Algorithm}},
+  institution  = {IETF},
+  type         = {RFC},
+  number       = {6238},
+  month        = may,
+  year         = {2011},
+  doi          = {10.17487/RFC6238}
+}
+
+% [rev0 41]
+@techreport{rfc4226_hotp,
+  author       = {D. M'Raihi and M. Bellare and F. Hoornaert and D. Naccache and O. Ranen},
+  title        = {{HOTP: An HMAC-Based One-Time Password Algorithm}},
+  institution  = {IETF},
+  type         = {RFC},
+  number       = {4226},
+  month        = dec,
+  year         = {2005},
+  doi          = {10.17487/RFC4226}
+}
+
+% [rev0 1] Conforme o rev0 (a v5 trazia "Version 14 ... MITRE Technical Report").
+@misc{mitre_attack,
+  author       = {{MITRE Corporation}},
+  title        = {{ATT\&CK Matrix for Enterprise}},
+  year         = {2024},
+  url          = {https://attack.mitre.org/}
+}
+
+% [rev0 56]
+@inproceedings{bistarelli2006,
+  author       = {S. Bistarelli and F. Fioravanti and P. Peretti},
+  title        = {{Defense trees for economic evaluation of security investments}},
+  booktitle    = {Proc. 1st Int. Conf. on Availability, Reliability and Security (ARES)},
+  publisher    = {IEEE},
+  pages        = {416--423},
+  year         = {2006},
+  doi          = {10.1109/ARES.2006.46}
+}
+
+@article{schneier1999,
+  author       = {B. Schneier},
+  title        = {{Attack trees: Modeling security threats}},
+  journal      = {{Dr. Dobb's Journal}},
+  volume       = {24},
+  number       = {12},
+  pages        = {21--29},
+  year         = {1999}
+}
+
+@misc{spiffe_spire,
+  author       = {{Cloud Native Computing Foundation}},
+  title        = {{SPIFFE: Secure Production Identity Framework for Everyone}},
+  howpublished = {{CNCF} graduated project},
+  year         = {2023},
+  url          = {https://spiffe.io/}
+}
+
+% [rev0 46] Corrigido: o artigo "IEEE TIFS vol. 19, pp. 4521-4535" não foi
+% localizado. O rev0 citava o PentestGPT (arXiv); aqui está a versão publicada
+% no USENIX Security 2024. Chave mantida.
+@inproceedings{llm_redteaming_2024,
+  author       = {G. Deng and others},
+  title        = {{PentestGPT: Evaluating and harnessing large language models for automated penetration testing}},
+  booktitle    = {Proc. 33rd USENIX Security Symposium},
+  pages        = {847--864},
+  year         = {2024}
+}
+
+% [rev0 59]
+@techreport{nist_pqc_fips,
+  author       = {{National Institute of Standards and Technology}},
+  title        = {{Module-Lattice-Based Key-Encapsulation Mechanism Standard (ML-KEM)}},
+  institution  = {NIST},
+  type         = {FIPS PUB},
+  number       = {203},
+  month        = aug,
+  year         = {2024},
+  doi          = {10.6028/NIST.FIPS.203}
+}
+
+% [rev0 60]
+@techreport{nist_pqc_dsa,
+  author       = {{National Institute of Standards and Technology}},
+  title        = {{Module-Lattice-Based Digital Signature Standard (ML-DSA)}},
+  institution  = {NIST},
+  type         = {FIPS PUB},
+  number       = {204},
+  month        = aug,
+  year         = {2024},
+  doi          = {10.6028/NIST.FIPS.204}
+}
+
+% [rev0 61]
+@techreport{nist_sp800_208,
+  author       = {{National Institute of Standards and Technology}},
+  title        = {{Recommendation for Stateful Hash-Based Signature Schemes (LMS, XMSS)}},
+  institution  = {NIST},
+  type         = {Special Publication},
+  number       = {800-208},
+  month        = oct,
+  year         = {2020},
+  doi          = {10.6028/NIST.SP.800-208}
+}
+
+% [rev0 39]
+@inproceedings{cold_boot,
+  author       = {J. A. Halderman and others},
+  title        = {{Lest we remember: Cold boot attacks on encryption keys}},
+  booktitle    = {Proc. 17th USENIX Security Symposium},
+  pages        = {45--60},
+  year         = {2008}
+}
+
+% [rev0 38] Corrigido: título e páginas.
+@inproceedings{tpm_fail,
+  author       = {D. Moghimi and B. Sunar and T. Eisenbarth and N. Heninger},
+  title        = {{TPM-FAIL: TPM meets timing and lattice attacks}},
+  booktitle    = {Proc. 29th USENIX Security Symposium},
+  pages        = {2057--2073},
+  year         = {2020}
+}
+
+% [rev0 40] Corrigido: autores (1o autor J. Van Bulck), título e páginas.
+@inproceedings{foreshadow,
+  author       = {J. Van Bulck and M. Minkin and O. Weisse and D. Genkin and B. Kasikci and F. Piessens and M. Silberstein and T. F. Wenisch and Y. Yarom and R. Strackx},
+  title        = {{Foreshadow: Extracting the keys to the Intel SGX kingdom with transient out-of-order execution}},
+  booktitle    = {Proc. 27th USENIX Security Symposium},
+  pages        = {991--1008},
+  year         = {2018}
+}
+
+@inproceedings{kocher2019spectre,
+  author       = {P. Kocher and J. Horn and A. Fogh and D. Genkin and D. Gruss and W. Haas and M. Hamburg and M. Lipp and S. Mangard and T. Prescher and M. Schwarz and Y. Yarom},
+  title        = {{Spectre attacks: Exploiting speculative execution}},
+  booktitle    = {Proc. IEEE Symposium on Security and Privacy (S\&P)},
+  pages        = {1--19},
+  month        = may,
+  year         = {2019},
+  doi          = {10.1109/SP.2019.00002}
+}
+
+@misc{keylime,
+  author       = {{Keylime Project}},
+  title        = {{Keylime: Open-source TPM-based remote boot attestation and runtime integrity enforcement}},
+  year         = {2023},
+  url          = {https://keylime.dev/}
+}
+
+% [rev0 30] Título oficial da RFC 9334.
+@techreport{ietf_rats,
+  author       = {H. Birkholz and D. Thaler and M. Richardson and N. Smith and W. Pan},
+  title        = {{Remote ATtestation procedureS (RATS) Architecture}},
+  institution  = {IETF},
+  type         = {RFC},
+  number       = {9334},
+  month        = jan,
+  year         = {2023},
+  doi          = {10.17487/RFC9334}
+}
+
+% [rev0 5] Versão final (jun. 2025), como no rev0.
+@techreport{nist_1800_35,
+  author       = {{National Institute of Standards and Technology}},
+  title        = {{Implementing a Zero Trust Architecture}},
+  institution  = {NIST},
+  type         = {Special Publication},
+  number       = {1800-35},
+  month        = jun,
+  year         = {2025},
+  doi          = {10.6028/NIST.SP.1800-35}
+}
+
+@misc{cisa_ztmm,
+  author       = {{Cybersecurity and Infrastructure Security Agency}},
+  title        = {{Zero Trust Maturity Model, Version 2.0}},
+  month        = apr,
+  year         = {2023}
+}
+
+@misc{nsa_zt,
+  author       = {{National Security Agency}},
+  title        = {{Embracing a Zero Trust Security Model}},
+  howpublished = {{NSA} Cybersecurity Information Sheet},
+  month        = feb,
+  year         = {2021}
+}
+
+@misc{dod_zt,
+  author       = {{U.S. Department of Defense}},
+  title        = {{Department of Defense Zero Trust Strategy}},
+  howpublished = {{DoD} Chief Information Officer},
+  month        = oct,
+  year         = {2022}
+}
+
+@misc{tpm_pytss,
+  author       = {{tpm2-software community}},
+  title        = {{tpm2-pytss: Python bindings for the TCG TPM 2.0 Software Stack}},
+  howpublished = {{GitHub} repository},
+  year         = {2024},
+  url          = {https://github.com/tpm2-software/tpm2-pytss}
+}
+
+@misc{tpm2_tools,
+  author       = {{tpm2-software community}},
+  title        = {{tpm2-tools: TPM 2.0 CLI Utilities}},
+  howpublished = {{GitHub} repository},
+  year         = {2023},
+  url          = {https://github.com/tpm2-software/tpm2-tools}
+}
+
+@misc{openvas_gvm,
+  author       = {{Greenbone Networks}},
+  title        = {{Greenbone Management Protocol (GMP) Version 22.5}},
+  howpublished = {{Greenbone} documentation},
+  year         = {2023},
+  url          = {https://docs.greenbone.net/API/GMP/gmp-22.5.html}
+}
+
+% Atualizado em 29/10/2026: o texto usa Gemini 2.5 Flash/Pro (pentest.py).
+% Relatório técnico do Gemini 2.5. Chave mantida.
+@misc{gemini_2_flash,
+  author       = {{Gemini Team, Google}},
+  title        = {{Gemini 2.5: Pushing the frontier with advanced reasoning, multimodality, long context, and next generation agentic capabilities}},
+  howpublished = {arXiv:2507.06261},
+  month        = jul,
+  year         = {2025},
+  doi          = {10.48550/arXiv.2507.06261}
+}
+
+@misc{twingate_arch,
+  author       = {{Twingate}},
+  title        = {{How Twingate Works}},
+  year         = {2026},
+  url          = {https://www.twingate.com/docs/how-twingate-works}
+}
+
+@techreport{nist_fips205,
+  author       = {{National Institute of Standards and Technology}},
+  title        = {{Stateless Hash-Based Digital Signature Standard}},
+  institution  = {NIST},
+  type         = {FIPS PUB},
+  number       = {205},
+  month        = aug,
+  year         = {2024},
+  doi          = {10.6028/NIST.FIPS.205}
+}
+
+% Corrigido: o título "Llama 3 Technical Report: Architecture and Fine-Tuning for
+% Domain-Specific Security Tasks" não existe. Relatório técnico do Llama 3.
+@misc{cyber_llama,
+  author       = {{Llama Team, AI @ Meta}},
+  title        = {{The Llama 3 herd of models}},
+  howpublished = {arXiv:2407.21783},
+  year         = {2024},
+  doi          = {10.48550/arXiv.2407.21783}
+}
+
+% Corrigido: título do artigo do NDSS 2017.
+@inproceedings{wireguard,
+  author       = {J. A. Donenfeld},
+  title        = {{WireGuard: Next generation kernel network tunnel}},
+  booktitle    = {Proc. Network and Distributed System Security Symposium (NDSS)},
+  year         = {2017}
+}
+
+% [rev0 58] (o rev0 trazia "(extended version) - Raft" no título, por engano)
+@inproceedings{raft_consensus,
+  author       = {D. Ongaro and J. Ousterhout},
+  title        = {{In search of an understandable consensus algorithm}},
+  booktitle    = {Proc. USENIX Annual Technical Conference (USENIX ATC)},
+  pages        = {305--319},
+  year         = {2014}
+}
+
+% [rev0 54]
+@article{shamir_secret,
+  author       = {A. Shamir},
+  title        = {{How to share a secret}},
+  journal      = {{Commun. ACM}},
+  volume       = {22},
+  number       = {11},
+  pages        = {612--613},
+  year         = {1979},
+  doi          = {10.1145/359168.359176}
+}
+
+@manual{pkcs11,
+  author       = {{OASIS}},
+  title        = {{PKCS \#11 Cryptographic Token Interface Standard, Version 3.0}},
+  organization = {{OASIS}},
+  year         = {2020}
+}
+
+@misc{redis_cache,
+  author       = {S. Sanfilippo},
+  title        = {{Redis: In-Memory Data Structure Store}},
+  year         = {2023},
+  url          = {https://redis.io/}
+}
+
+@misc{fastapi,
+  author       = {S. Ram\'irez},
+  title        = {{FastAPI: Modern, High-Performance Web Framework for Python}},
+  year         = {2023},
+  url          = {https://fastapi.tiangolo.com/}
+}
+
+@article{mosquitto_mqtt,
+  author       = {R. A. Light},
+  title        = {{Mosquitto: An Open Source MQTT Server}},
+  journal      = {{Journal of Open Source Software}},
+  volume       = {2},
+  number       = {13},
+  pages        = {265},
+  year         = {2017}
+}
+
+@misc{docker_rootless,
+  author       = {{Docker Inc.}},
+  title        = {{Rootless Docker: Running the Docker daemon as a non-root user}},
+  howpublished = {{Docker} documentation},
+  year         = {2023}
+}
+
+% [rev0 57]
+@article{wilson_score,
+  author       = {E. B. Wilson},
+  title        = {{Probable inference, the law of succession, and statistical inference}},
+  journal      = {{J. Am. Stat. Assoc.}},
+  volume       = {22},
+  number       = {158},
+  pages        = {209--212},
+  year         = {1927}
+}
+
+% Corrigido: título e editora ("Publisher" era texto de modelo).
+@book{shodan,
+  author       = {J. Matherly},
+  title        = {{The Complete Guide to Shodan}},
+  publisher    = {Leanpub},
+  year         = {2016}
+}
+
+% Corrigido: editora ("Publisher" era texto de modelo).
+@book{nmap,
+  author       = {G. F. Lyon},
+  title        = {{Nmap Network Scanning: The Official Nmap Project Guide to Network Discovery and Security Scanning}},
+  publisher    = {Insecure.Com LLC},
+  year         = {2009}
+}
+
+@misc{owasp_zap,
+  author       = {{OWASP Foundation}},
+  title        = {{OWASP Zed Attack Proxy Project}},
+  year         = {2023},
+  url          = {https://www.zaproxy.org/}
+}
+
+% Corrigido: autores do sqlmap.
+@misc{sqlmap,
+  author       = {B. {Damele A. G.} and M. Stampar},
+  title        = {{sqlmap: Automatic SQL injection tool}},
+  year         = {2023},
+  url          = {https://sqlmap.org/}
+}
+
+@misc{hydra,
+  author       = {{van Hauser}},
+  title        = {{THC-Hydra: Network Login Security Auditing Tool}},
+  year         = {2023},
+  url          = {https://github.com/vanhauser-thc/thc-hydra}
+}
+
+% Corrigido: não existe "SPHINCS+: Stateless Hash-Based Digital Signature
+% Standard" (Aumasson et al., CCS 2022). Artigo do SPHINCS+ no CCS 2019.
+@inproceedings{sphincs_plus,
+  author       = {D. J. Bernstein and A. H{\"u}lsing and S. K{\"o}lbl and R. Niederhagen and J. Rijneveld and P. Schwabe},
+  title        = {{The SPHINCS+ signature framework}},
+  booktitle    = {Proc. ACM SIGSAC Conf. on Computer and Communications Security (CCS)},
+  publisher    = {ACM},
+  pages        = {2129--2146},
+  year         = {2019},
+  doi          = {10.1145/3319535.3363229}
+}
+
+% Corrigido: entrada tipo "NIST Special Publication" sem número. Artigo original.
+@inproceedings{crystals_kyber,
+  author       = {J. Bos and L. Ducas and E. Kiltz and T. Lepoint and V. Lyubashevsky and J. M. Schanck and P. Schwabe and G. Seiler and D. Stehl{\'e}},
+  title        = {{CRYSTALS -- Kyber: A CCA-secure module-lattice-based KEM}},
+  booktitle    = {Proc. IEEE European Symposium on Security and Privacy (EuroS\&P)},
+  pages        = {353--367},
+  year         = {2018},
+  doi          = {10.1109/EuroSP.2018.00032}
+}
+
+% Corrigido: idem. Artigo original.
+@article{crystals_dilithium,
+  author       = {L. Ducas and E. Kiltz and T. Lepoint and V. Lyubashevsky and P. Schwabe and G. Seiler and D. Stehl{\'e}},
+  title        = {{CRYSTALS-Dilithium: A lattice-based digital signature scheme}},
+  journal      = {IACR Transactions on Cryptographic Hardware and Embedded Systems},
+  volume       = {2018},
+  number       = {1},
+  pages        = {238--268},
+  year         = {2018},
+  doi          = {10.46586/tches.v2018.i1.238-268}
+}
+
+@misc{ansible,
+  author       = {{Red Hat}},
+  title        = {{Ansible: Automation Platform for Configuration Management and IaC}},
+  year         = {2023},
+  url          = {https://www.ansible.com/}
+}
+
+@misc{terraform,
+  author       = {{HashiCorp}},
+  title        = {{Terraform: Infrastructure as Code Engine}},
+  year         = {2023},
+  url          = {https://developer.hashicorp.com/terraform}
+}
+
+@misc{kubernetes,
+  author       = {{Cloud Native Computing Foundation}},
+  title        = {{Kubernetes: Production-Grade Container Orchestration}},
+  year         = {2023},
+  url          = {https://kubernetes.io/}
+}
+
+% Não citada. É uma parte (Part 3) da TPM 2.0 Library já coberta por tpm2_spec:
+% se for citada um dia, use tpm2_spec para não duplicar a referência.
+@misc{tpm_nvram_spec,
+  author       = {{Trusted Computing Group}},
+  title        = {{TCG TPM 2.0 Part 3: Commands, Clause 19 (NV Storage)}},
+  month        = nov,
+  year         = {2019}
+}
+
+% Passa a ser citada (bloco B16): define o uso dos PCR 0 e 7.
+@misc{tpm_pcr_spec,
+  author       = {{Trusted Computing Group}},
+  title        = {{TCG PC Client Platform Firmware Profile Specification, Version 1.05, Revision 23}},
+  month        = may,
+  year         = {2021},
+  url          = {https://trustedcomputinggroup.org/pc-client-specific-platform-firmware-profile-specification}
+}
+
+% [rev0 43] Entrada correta (o rev0 trazia o título do artigo do CRYPTO'96).
+@techreport{hmac_sha256,
+  author       = {H. Krawczyk and M. Bellare and R. Canetti},
+  title        = {{HMAC: Keyed-Hashing for Message Authentication}},
+  institution  = {IETF},
+  type         = {RFC},
+  number       = {2104},
+  month        = feb,
+  year         = {1997},
+  doi          = {10.17487/RFC2104}
+}
+
+@techreport{tls_13,
+  author       = {E. Rescorla},
+  title        = {{The Transport Layer Security (TLS) Protocol Version 1.3}},
+  institution  = {IETF},
+  type         = {RFC},
+  number       = {8446},
+  month        = aug,
+  year         = {2018},
+  doi          = {10.17487/RFC8446}
+}
+
+@techreport{nist_sp800_108,
+  author       = {L. Chen},
+  title        = {{Recommendation for Key Derivation Using Pseudorandom Functions}},
+  institution  = {NIST},
+  type         = {Special Publication},
+  number       = {800-108},
+  month        = oct,
+  year         = {2009}
+}
+
+@techreport{nist_sp800_57,
+  author       = {E. Barker},
+  title        = {{Recommendation for Key Management, Part 1: General}},
+  institution  = {NIST},
+  type         = {Special Publication},
+  number       = {800-57 Part 1 Rev. 5},
+  month        = may,
+  year         = {2020}
+}
+
+@manual{iso_27001,
+  author       = {{ISO/IEC}},
+  title        = {{Information Security Management Systems --- Requirements}},
+  organization = {{ISO/IEC}},
+  note         = {{ISO/IEC} 27001:2022},
+  month        = oct,
+  year         = {2022}
+}
+
+@techreport{fips_140_3,
+  author       = {{National Institute of Standards and Technology}},
+  title        = {{Security Requirements for Cryptographic Modules}},
+  institution  = {NIST},
+  type         = {FIPS PUB},
+  number       = {140-3},
+  month        = mar,
+  year         = {2019}
+}
+
+% [rev0 62] Corrigido: autores (o rev0 e a v5 traziam C. Huitema) e mês (jun.).
+@techreport{pqc_rfc8784,
+  author       = {S. Fluhrer and P. Kampanakis and D. McGrew and V. Smyslov},
+  title        = {{Mixing Preshared Keys in the Internet Key Exchange Protocol Version 2 (IKEv2) for Post-quantum Security}},
+  institution  = {IETF},
+  type         = {RFC},
+  number       = {8784},
+  month        = jun,
+  year         = {2020},
+  doi          = {10.17487/RFC8784}
+}
+
+% [rev0 64]
+% DOI vindo do bib de 13/09, não conferido (o IEEEtran não imprime DOI).
+@inproceedings{sigstore,
+  author       = {Z. Newman and J. S. Meyers and S. Torres-Arias},
+  title        = {{Sigstore: Software signing for everybody}},
+  booktitle    = {Proc. ACM SIGSAC Conf. on Computer and Communications Security (CCS)},
+  publisher    = {ACM},
+  pages        = {2353--2367},
+  year         = {2022},
+  doi          = {10.1145/3548606.3560596}
+}
+
+@inproceedings{in_toto,
+  author       = {S. Torres-Arias and others},
+  title        = {{in-toto: Providing farm-to-table guarantees for bits and bytes}},
+  booktitle    = {Proc. USENIX Security},
+  pages        = {1393--1410},
+  year         = {2019}
+}
+
+% =====================================================================
+% REFERÊNCIAS DO rev0 QUE NÃO ESTAVAM NO .bib DA v5 (37 entradas)
+% Chaves do bib de 13/09/2026; dados conferidos na fonte indicada na
+% planilha Validacao_Referencias_ZeroTPM_v5.xlsx.
+% =====================================================================
+
+% ---------- Zero Trust: surveys (Sec. II-A) ----------
+% [rev0 6]
+% DOI vindo do bib de 13/09, não conferido (o IEEEtran não imprime DOI).
+@article{syed2022ztasurvey,
+  author  = {N. F. Syed and S. W. Shah and A. Shaghaghi and A. Anwar and Z. Baig and R. Doss},
+  title   = {{Zero trust architecture (ZTA): A comprehensive survey}},
+  journal = {IEEE Access},
+  volume  = {10},
+  pages   = {57143--57179},
+  year    = {2022},
+  doi     = {10.1109/ACCESS.2022.3174679}
+}
+
+% [rev0 7]
+@article{he2022ztasurvey,
+  author  = {Y. He and D. Huang and L. Chen and Y. Ni and X. Ma},
+  title   = {{A survey on zero trust architecture: Challenges and future trends}},
+  journal = {Wireless Communications and Mobile Computing},
+  volume  = {2022},
+  pages   = {6476274},
+  year    = {2022},
+  doi     = {10.1155/2022/6476274}
+}
+
+% [rev0 8]
+@article{gambo2025ztaslr,
+  author  = {M. L. Gambo and A. Almulhem},
+  title   = {{Zero trust architecture: A systematic literature review}},
+  journal = {Journal of Network and Systems Management},
+  volume  = {34},
+  number  = {1},
+  pages   = {25},
+  year    = {2026},
+  doi     = {10.1007/s10922-025-09998-x}
+}
+
+% [rev0 9]
+@article{teerakanok2021,
+  author  = {S. Teerakanok and T. Uehara and A. Inomata},
+  title   = {{Migrating to zero trust architecture: Reviews and challenges}},
+  journal = {Security and Communication Networks},
+  volume  = {2021},
+  pages   = {9947347},
+  year    = {2021},
+  doi     = {10.1155/2021/9947347}
+}
+
+% [rev0 10]
+@article{dhiman2024zerotrust,
+  author  = {P. Dhiman and N. Saini and Y. Gulzar and S. Turaev and A. Kaur and K. U. Nisa and Y. Hamid},
+  title   = {{A review and comparative analysis of relevant approaches of zero trust network model}},
+  journal = {Sensors},
+  volume  = {24},
+  number  = {4},
+  pages   = {1328},
+  year    = {2024},
+  doi     = {10.3390/s24041328}
+}
+
+% [rev0 11] Páginas acrescentadas.
+@article{nahar2024zta6g,
+  author  = {N. Nahar and K. Andersson and O. Schel{\'e}n and S. Saguna},
+  title   = {{A survey on zero trust architecture: Applications and challenges of 6G networks}},
+  journal = {IEEE Access},
+  volume  = {12},
+  pages   = {94753--94764},
+  year    = {2024},
+  doi     = {10.1109/ACCESS.2024.3425350}
+}
+
+% ---------- Secret management / Secret Zero (Sec. II-B) ----------
+% [rev0 12]
+% DOI vindo do bib de 13/09, não conferido (o IEEEtran não imprime DOI).
+@inproceedings{meli2019git,
+  author    = {M. Meli and M. R. McNiece and B. Reaves},
+  title     = {{How bad can it Git? Characterizing secret leakage in public GitHub repositories}},
+  booktitle = {Proc. Network and Distributed System Security Symposium (NDSS)},
+  year      = {2019},
+  doi       = {10.14722/ndss.2019.23418}
+}
+
+% [rev0 13]
+% DOI vindo do bib de 13/09, não conferido (o IEEEtran não imprime DOI).
+@inproceedings{feng2022password,
+  author    = {R. Feng and Z. Yan and S. Peng and Y. Zhang},
+  title     = {{Automated detection of password leakage from public GitHub repositories}},
+  booktitle = {Proc. 44th Int. Conf. on Software Engineering (ICSE)},
+  year      = {2022},
+  doi       = {10.1145/3510003.3510150}
+}
+
+% [rev0 14]
+@inproceedings{basak2023secretbench,
+  author    = {S. K. Basak and L. Neil and B. Reaves and L. Williams},
+  title     = {{SecretBench: A dataset of software secrets}},
+  booktitle = {Proc. 20th IEEE/ACM Int. Conf. on Mining Software Repositories (MSR)},
+  pages     = {347--351},
+  year      = {2023},
+  doi       = {10.1109/MSR59073.2023.00053}
+}
+
+% [rev0 15]
+@inproceedings{basak2022,
+  author    = {S. K. Basak and L. Neil and B. Reaves and L. Williams},
+  title     = {{What are the practices for secret management in software artifacts?}},
+  booktitle = {Proc. IEEE Secure Development Conference (SecDev)},
+  pages     = {69--76},
+  year      = {2022}
+}
+
+% [rev0 16] Coautor M. R. Rahman acrescentado (faltava no rev0 e no bib de 13/09).
+@article{rahman2021,
+  author  = {A. Rahman and M. R. Rahman and C. Parnin and L. Williams},
+  title   = {{Security smells in Ansible and Chef scripts: A replication study}},
+  journal = {ACM Transactions on Software Engineering and Methodology},
+  volume  = {30},
+  number  = {1},
+  pages   = {1--31},
+  year    = {2021},
+  doi     = {10.1145/3408897}
+}
+
+% [rev0 17] ATENÇÃO: título localizado no IEEE Xplore (documento 11058500), mas
+% autores, páginas e nome do evento (Inventive Computation Technologies x
+% Information and Computer Technologies) não puderam ser confirmados.
+% Mantida como no rev0 até os autores confirmarem.
+@inproceedings{patel2025,
+  author    = {A. Patel and others},
+  title     = {{Dynamic secret injection for microservices in the cloud}},
+  booktitle = {Proc. Int. Conf. on Inventive Computation Technologies (ICICT)},
+  pages     = {72--79},
+  year      = {2025}
+}
+
+% [rev0 18]
+@article{anuganti2025,
+  author  = {C. Anuganti},
+  title   = {{Federated DevOps: A zero-trust framework for privacy-preserving CI/CD in multi-tenant cloud ecosystems}},
+  journal = {Int. Journal of Scientific Research in Science, Engineering and Technology (IJSRSET)},
+  volume  = {12},
+  number  = {2},
+  pages   = {870--879},
+  year    = {2025}
+}
+
+% [rev0 20]
+@misc{avirneni2025spiffe,
+  author       = {S. T. Avirneni},
+  title        = {{Establishing workload identity for zero trust CI/CD: From secrets to SPIFFE-based authentication}},
+  howpublished = {arXiv:2504.14760},
+  year         = {2025},
+  doi          = {10.48550/arXiv.2504.14760}
+}
+
+% [rev0 21] Páginas e DOI acrescentados.
+@inproceedings{pappu2025spiffeai,
+  author    = {K. Pappu and B. Bhushan and A. Mittal},
+  title     = {{SPIFFE-based zero-trust authentication for AI agent ecosystems}},
+  booktitle = {Proc. IEEE Int. Conf. on Computer and Applications (ICCA)},
+  pages     = {1--7},
+  year      = {2025},
+  doi       = {10.1109/ICCA66035.2025.11431026}
+}
+
+% ---------- Hardware trust anchors, TEEs and attestation (Sec. II-C) ----------
+% [rev0 23] Ano/volume corrigidos para 2020 e subtítulo acrescentado.
+@article{faisal2020tpmiot,
+  author  = {M. Faisal and I. Ali and M. S. Khan and S. M. Kim and J. Kim},
+  title   = {{Establishment of trust in Internet of Things by integrating trusted platform module: To counter cybersecurity challenges}},
+  journal = {Complexity},
+  volume  = {2020},
+  pages   = {6612919},
+  year    = {2020},
+  doi     = {10.1155/2020/6612919}
+}
+
+% [rev0 24]
+@article{furtak2019securedomain,
+  author  = {J. Furtak and Z. Zieli{\'n}ski and J. Chudzikiewicz},
+  title   = {{A framework for constructing a secure domain of sensor nodes}},
+  journal = {Sensors},
+  volume  = {19},
+  number  = {12},
+  pages   = {2797},
+  year    = {2019},
+  doi     = {10.3390/s19122797}
+}
+
+% [rev0 27] O rev0 citava o preprint (arXiv:2303.15540); versão publicada.
+@article{cheng2023,
+  author  = {P.-C. Cheng and W. Ozga and E. Valdez and S. Ahmed and Z. Gu and H. Jamjoom and H. Franke and J. Bottomley},
+  title   = {{Intel TDX demystified: A top-down approach}},
+  journal = {ACM Computing Surveys},
+  volume  = {56},
+  number  = {9},
+  pages   = {238:1--238:33},
+  month   = apr,
+  year    = {2024},
+  doi     = {10.1145/3652597}
+}
+
+% [rev0 28]
+% DOI vindo do bib de 13/09, não conferido (o IEEEtran não imprime DOI).
+@inproceedings{kuvaiskii2024gramine,
+  author    = {D. Kuvaiskii and D. Stavrakakis and K. Qin and C. Xing and P. Bhatotia and M. Vij},
+  title     = {{Gramine-TDX: A lightweight OS kernel for confidential VMs}},
+  booktitle = {Proc. ACM SIGSAC Conf. on Computer and Communications Security (CCS)},
+  pages     = {4598--4612},
+  year      = {2024},
+  doi       = {10.1145/3658644.3690323}
+}
+
+% [rev0 29] Título da versão publicada, volume e número do artigo.
+@article{coppolino2025,
+  author  = {L. Coppolino and S. D'Antonio and G. Mazzeo and L. Romano},
+  title   = {{An experimental evaluation of TEE technology: Benchmarking transparent approaches based on SGX, SEV, and TDX}},
+  journal = {Computers \& Security},
+  volume  = {154},
+  pages   = {104457},
+  year    = {2025},
+  doi     = {10.1016/j.cose.2025.104457}
+}
+
+% [rev0 31]
+% DOI vindo do bib de 13/09, não conferido (o IEEEtran não imprime DOI).
+@inproceedings{ott2023universal,
+  author    = {S. Ott and M. Kamhuber and J. Pecholt and S. Wessel},
+  title     = {{Universal remote attestation for cloud and edge platforms}},
+  booktitle = {Proc. 18th Int. Conf. on Availability, Reliability and Security (ARES)},
+  year      = {2023},
+  doi       = {10.1145/3600160.3600171}
+}
+
+% [rev0 32] Evento acrescentado (DAIS 2022).
+@inproceedings{menetrey2022attestation,
+  author    = {J. M{\'e}n{\'e}trey and C. G{\"o}ttel and A. Khurshid and M. Pasin and P. Felber and V. Schiavoni and S. Raza},
+  title     = {{Attestation mechanisms for trusted execution environments demystified}},
+  booktitle = {Proc. 22nd IFIP Int. Conf. on Distributed Applications and Interoperable Systems (DAIS)},
+  series    = {Lecture Notes in Computer Science},
+  publisher = {Springer},
+  pages     = {95--113},
+  year      = {2022},
+  doi       = {10.1007/978-3-031-16092-9_7}
+}
+
+% [rev0 33]
+% DOI vindo do bib de 13/09, não conferido (o IEEEtran não imprime DOI).
+@inproceedings{narayanan2023vtpm,
+  author    = {V. Narayanan and C. Carvalho and A. Ruocco and G. Almasi and J. Bottomley and M. Ye and T. Feldman-Fitzthum and D. Buono and H. Franke and A. Burtsev},
+  title     = {{Remote attestation of confidential VMs using ephemeral vTPMs}},
+  booktitle = {Proc. 39th Annual Computer Security Applications Conf. (ACSAC)},
+  year      = {2023},
+  doi       = {10.1145/3627106.3627112}
+}
+
+% [rev0 34]
+@inproceedings{ruffin2025keylime,
+  author    = {M. Ruffin and C. Wang and G. Almasi and A. A. Adebayo and H. Franke and G. Wang},
+  title     = {{Towards continuous integrity attestation and its challenges in practice: A case study of Keylime}},
+  booktitle = {Proc. 55th IEEE/IFIP Int. Conf. on Dependable Systems and Networks (DSN)},
+  year      = {2025},
+  doi       = {10.1109/DSN64029.2025.00036}
+}
+
+% [rev0 35]
+@inproceedings{thijsman2024attestedk8s,
+  author    = {J. Thijsman and M. Sebrechts and F. {De Turck} and B. Volckaert},
+  title     = {{Trusting the cloud-native edge: Remotely attested Kubernetes workers}},
+  booktitle = {Proc. 33rd Int. Conf. on Computer Communications and Networks (ICCCN)},
+  publisher = {IEEE},
+  year      = {2024},
+  doi       = {10.1109/ICCCN61486.2024.10637515}
+}
+
+% [rev0 36]
+@inproceedings{emran2025vnf,
+  author    = {A. N. B. Emran and R. Upadhyay and R. Paudyal and L. Donnan and D. Wijesekera},
+  title     = {{TPM-based continuous remote attestation and integrity verification for 5G VNFs on Kubernetes clusters}},
+  booktitle = {Proc. 7th IEEE Int. Conf. on Trust, Privacy and Security in Intelligent Systems and Applications (TPS-ISA)},
+  pages     = {435--444},
+  year      = {2025},
+  doi       = {10.1109/TPS-ISA67132.2025.00053}
+}
+
+% [rev0 37]
+% DOI vindo do bib de 13/09, não conferido (o IEEEtran não imprime DOI).
+@inproceedings{eckel2025pqattest,
+  author    = {M. Eckel and J. Gorbracht and G. Gkoktsis and T. Kaupat},
+  title     = {{Towards stateless post-quantum remote attestation for IoT using TPM and DICE}},
+  booktitle = {Proc. IEEE Int. Conf. on Trust, Security and Privacy in Computing and Communications (TrustCom)},
+  year      = {2025},
+  doi       = {10.1109/Trustcom66490.2025.00350}
+}
+
+% ---------- IoT transport security (Sec. II-E) ----------
+% [rev0 44]
+% DOI vindo do bib de 13/09, não conferido (o IEEEtran não imprime DOI).
+@inproceedings{tagliaro2024backends,
+  author    = {C. Tagliaro and M. Komsic and A. Continella and K. Borgolte and M. Lindorfer},
+  title     = {{Large-scale security analysis of real-world backend deployments speaking IoT-focused protocols}},
+  booktitle = {Proc. 27th Int. Symposium on Research in Attacks, Intrusions and Defenses (RAID)},
+  pages     = {561--578},
+  year      = {2024},
+  doi       = {10.1145/3678890.3678899}
+}
+
+% [rev0 45] Volume, número e páginas da versão publicada; iniciais conforme o
+% repositório da DTU (o bib de 13/09 trazia prenomes diferentes).
+@article{jamil2026mqtt,
+  author  = {N. Jamil and M. Shariq and S. S. H. Shah and H. S. Mehdy and Z. A. A. Alyasseri and E. Hosseini and A. D. E. Berini and Z. M. Zain},
+  title   = {{A novel stateful authentication framework approach with LLM-based IDS for MQTT security}},
+  journal = {IEEE Internet of Things Journal},
+  volume  = {13},
+  number  = {5},
+  pages   = {9561--9574},
+  year    = {2026},
+  doi     = {10.1109/JIOT.2025.3646115}
+}
+
+% ---------- LLM-assisted offensive security (Sec. II-F) ----------
+% [rev0 47]
+% DOI vindo do bib de 13/09, não conferido (o IEEEtran não imprime DOI).
+@inproceedings{happe2023,
+  author    = {A. Happe and J. Cito},
+  title     = {{Getting pwn'd by AI: Penetration testing with large language models}},
+  booktitle = {Proc. 31st ACM Joint European Software Engineering Conf. and Symp. on the Foundations of Software Engineering (ESEC/FSE)},
+  publisher = {ACM},
+  pages     = {2082--2086},
+  year      = {2023},
+  doi       = {10.1145/3611643.3613083}
+}
+
+% [rev0 48]
+@misc{autoattacker,
+  author       = {J. Xu and others},
+  title        = {{AutoAttacker: A large language model guided system to implement automatic cyber-attacks}},
+  howpublished = {arXiv:2403.01038},
+  year         = {2024},
+  doi          = {10.48550/arXiv.2403.01038}
+}
+
+% [rev0 49] Volume 31, 2026 (o rev0 trazia 2025).
+@article{happe2025llmhackers,
+  author  = {A. Happe and A. Kaplan and J. Cito},
+  title   = {{LLMs as hackers: Autonomous Linux privilege escalation attacks}},
+  journal = {Empirical Software Engineering},
+  volume  = {31},
+  number  = {3},
+  pages   = {70},
+  year    = {2026},
+  doi     = {10.1007/s10664-025-10758-3}
+}
+
+% [rev0 50]
+@misc{muzsai2024hacksynth,
+  author       = {L. Muzsai and D. Imolai and A. Luk{\'a}cs},
+  title        = {{HackSynth: LLM agent and evaluation framework for autonomous penetration testing}},
+  howpublished = {arXiv:2412.01778},
+  year         = {2024},
+  doi          = {10.48550/arXiv.2412.01778}
+}
+
+% [rev0 51] Título conforme o arXiv.
+@misc{kong2025vulnbot,
+  author       = {H. Kong and D. Hu and J. Ge and L. Li and T. Li and B. Wu},
+  title        = {{VulnBot: Autonomous penetration testing for a multi-agent collaborative framework}},
+  howpublished = {arXiv:2501.13411},
+  year         = {2025},
+  doi          = {10.48550/arXiv.2501.13411}
+}
+
+% [rev0 52]
+@inproceedings{gioacchini2024autopenbench,
+  author    = {L. Gioacchini and A. Delsanto and I. Drago and M. Mellia and G. Siracusano and R. Bifulco},
+  title     = {{AutoPenBench: A vulnerability testing benchmark for generative agents}},
+  booktitle = {Proc. Conf. on Empirical Methods in Natural Language Processing: Industry Track (EMNLP)},
+  publisher = {ACL},
+  pages     = {1615--1624},
+  year      = {2025},
+  doi       = {10.18653/v1/2025.emnlp-industry.114}
+}
+
+% [rev0 53] Terceiro autor corrigido para Y. Li (o rev0 trazia "C. Li"); "et al." como no rev0.
+@misc{bhatt2024cyberseceval2,
+  author       = {M. Bhatt and S. Chennabasappa and Y. Li and others},
+  title        = {{CyberSecEval 2: A wide-ranging cybersecurity evaluation suite for large language models}},
+  howpublished = {arXiv:2404.13161},
+  year         = {2024},
+  doi          = {10.48550/arXiv.2404.13161}
+}
+
+% ---------- Post-quantum (Sec. VIII-B) ----------
+% [rev0 63]
+@inproceedings{saucedo2020pqcandroid,
+  author    = {O. Saucedo-Estrada and M. C. Hern{\'a}ndez and G. Gallegos-Garc{\'i}a and M. Salinas-Rosales},
+  title     = {{Post-quantum cryptographic schemes library for Android operating system}},
+  booktitle = {Proc. IEEE Int. Autumn Meeting on Power, Electronics and Computing (ROPEC)},
+  volume    = {4},
+  pages     = {1--6},
+  year      = {2020},
+  doi       = {10.1109/ROPEC50909.2020.9258758}
+}
