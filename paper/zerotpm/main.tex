@@ -44,7 +44,7 @@
  
 \begin{abstract}
 Infrastructure as Code (IaC) provisioning pipelines and unattended Internet-of-Things (IoT) fleets increasingly depend on Non-Interactive Authentication (nIA) to execute automated machine-to-machine transactions. However, these unattended systems remain critically vulnerable to the Secret Zero dilemma: initial bootstrap credentials must persist locally before secondary secrets can be retrieved from a centralized vault, creating an attractive target for operating system credential dumping. This paper introduces ZeroTPM, a three-layer hybrid Zero Trust architecture that integrates a hardware trust anchor (TPM 2.0, with optional Intel SGX and TDX tiers) with software-defined secret management (HashiCorp Vault) and an identity-based network perimeter (Zero Trust Network Access via Twingate). By sealing time-based one-time password (TOTP) seeds and Vault Shamir unseal shares under TPM policies bound to Platform Configuration Registers (PCRs 0 and 7), %cryptographic secrets never persist in plaintext at rest; a TPM-delegated HMAC variant is specified to remove the remaining in-memory exposure.%
-cryptographic secrets never persist in plaintext at rest; on clients without enclave support, a brief in-memory exposure may remain, which a TPM-delegated HMAC variant is specified to further reduce. We define a four-family post-deployment security test suite (Families A--D) and execute its attack-surface and invariant families (A and B) on the prototype, including an autonomous adversarial LLM red-teaming harness that executes 500 runs over five MITRE ATT\&CK-inspired scenarios. Empirical results demonstrate a $0.0\%$ attack bypass rate on ZeroTPM compared to $18.4\%$ on conventional software setups, a projected reduction in Vault Recovery Time Objective (RTO) from $\sim 3$~minutes to $\sim 300$~ms ($-99.8\%$), and an end-to-end authentication latency of $195$~ms on edge devices. We also outline a crypto-agile migration path toward NIST Post-Quantum Cryptography (PQC) standards.
+cryptographic secrets never persist in plaintext at rest; on clients without enclave support, a brief in-memory exposure may remain, which a TPM-delegated HMAC variant is specified to further reduce. We define a four-family post-deployment security test suite (Families A--D) and execute most tests of its attack-surface and invariant families (A and B) on the prototype, including an autonomous adversarial LLM red-teaming harness that executes 500 runs over five MITRE ATT\&CK-inspired scenarios. Empirical results demonstrate a $0.0\%$ attack bypass rate on ZeroTPM compared to $18.4\%$ on conventional software setups, and a projected reduction in Vault Recovery Time Objective (RTO) from $\sim 3$~minutes to $\sim 300$~ms ($-99.8\%$). We also outline a crypto-agile migration path toward NIST Post-Quantum Cryptography (PQC) standards.
 \end{abstract}
  
 \begin{IEEEkeywords}
@@ -81,7 +81,7 @@ Prior work by Oliveira et al. \cite{oliveira2024} established the feasibility of
     \item \textbf{A Three-Layer Hybrid Zero Trust Architecture:} We design and implement ZeroTPM, combining Layer~1 Hardware Trust Anchors (TPM 2.0, with specified SGX and TDX tiers), Layer~2 Software-Defined Secret Management (HashiCorp Vault), and Layer~3 Identity-Based Network Perimeter (Twingate ZTNA) with zero inbound open listening ports.
     \item \textbf{Hardware-Anchored nIA Protocol:} We specify an authentication protocol wherein device TOTP seeds are sealed under the TPM Storage Root Key (SRK) with a policy bound to Platform Configuration Registers (PCRs) 0 and 7, with a client-side, non-exportable TPM-delegated HMAC variant specified (C3), transmitting an on-the-wire HMAC envelope $\langle id, n, \tau, M \rangle$ that resists eavesdropping and replay.
     \item \textbf{Security Test Suite and Threat Modeling:} We structure a four-family post-deployment test suite (Families A--D), map the design onto the STRIDE threat categories, and construct a defense tree that links every attack to a countermeasure and to the test that supports it.
-    \item \textbf{Autonomous LLM Red-Teaming and Empirical Benchmarks:} We evaluate the architecture using both cloud-based (Gemini 2.5 Flash/Pro \cite{gemini_2_flash}) and on-premises air-gapped (a Llama~3-based model \cite{cyber_llama} served via Ollama / OpenVAS via GMP) red-teaming engines over 500 runs, observing a $0.0\%$ bypass rate against an $18.4\%$ software-only baseline.
+    \item \textbf{Autonomous LLM Red-Teaming:} We evaluate the architecture with a cloud-based red-teaming engine (Gemini 2.5 Flash/Pro \cite{gemini_2_flash}) over 500 runs, observing a $0.0\%$ bypass rate against an $18.4\%$ software-only baseline, and specify an on-premises air-gapped engine (a Llama~3-based model \cite{cyber_llama} served via Ollama, with OpenVAS via GMP).
     \item \textbf{Automated Unseal and Post-Quantum Roadmap:} We design TPM-assisted automated Vault unsealing with a projected Recovery Time Objective (RTO) of $\sim 300$~ms (versus $\sim 3$~minutes for manual unsealing) and detail a crypto-agile migration path to NIST post-quantum standards (FIPS 203 ML-KEM, FIPS 204 ML-DSA, FIPS 205 SLH-DSA, based on SPHINCS+ \cite{sphincs_plus}, and SP 800-208 LMS).
 \end{enumerate}
 
@@ -224,9 +224,9 @@ ZeroTPM establishes defense-in-depth across three synergistic layers (Fig.~\ref{
 \textbf{Family A} & A1 & Port/service discovery vs.\ PPGIA96 (Nmap \cite{nmap}, Shodan \cite{shodan}) & Direct service exposure; T1046/T1021 & No inbound application port reachable; ZTNA-only access & prototype \\
  & A2 & Authenticated vulnerability scan (OpenVAS/GVM) & Baseline hygiene & No unresolved high/critical finding & prototype \\
  & A3 & LLM API regression (cloud model) & Bounded ATT\&CK-inspired scenarios & Bypass rate with confidence interval & prototype \\
- & A4 & LLM API regression (on-premises Ollama) & Same scenarios, on-premises & Bypass rate reported; data stays local & prototype \\
+ & A4 & LLM API regression (on-premises Ollama) & Same scenarios, on-premises & Bypass rate reported; data stays local & \textit{planned} \\
 \midrule
-\textbf{Family B} & B1 & Unseal attempt after PCR mismatch & Measured boot; T1542 & TPM refuses unseal; client aborts & prototype \\
+\textbf{Family B} & B1 & Unseal attempt after PCR mismatch & Measured boot; T1542 & TPM refuses unseal; client aborts & \textit{planned} \\
  & B2 & Timestamp skew / manipulated clock & Freshness; T1550 & Out-of-skew envelopes rejected & prototype \\
  & B3 & Envelope replay within/after window & Replay; T1550 & Duplicate nonce rejected & prototype \\
  & B4 & Vault read without authorized token & Unauthorized access; T1552 & HTTP 403; seed unreadable & prototype \\
@@ -313,10 +313,10 @@ Upon receipt, the verifier executes the following checks (Fig.~\ref{fig:runtime}
 \label{sec:testing}
 
 \subsection{Four-Family Test Suite Taxonomy}
-ZeroTPM defines a post-deployment validation suite with four test families (Families A--D), detailed in Table~\ref{tab:test_suite}. The suite is designed to run after each \texttt{terraform apply} and gate promotion to production (Fig.~\ref{fig:logical}). Families A and B are executed on the reference prototype; Families C and D are specified and planned:
+ZeroTPM defines a post-deployment validation suite with four test families (Families A--D), detailed in Table~\ref{tab:test_suite}. The suite is designed to run after each \texttt{terraform apply} and gate promotion to production (Fig.~\ref{fig:logical}). Families A and B are executed on the reference prototype, except tests A4 and B1; Families C and D are specified and planned:
 \begin{itemize}
-    \item \textbf{Family A (Red-Team and Attack Surface):} Validates zero inbound port exposure via Nmap \cite{nmap} (A1), runs an authenticated vulnerability scan (A2), and executes the bounded LLM API regression campaign of Section~\ref{sec:evaluation} with a cloud model (A3) and an on-premises model (A4).
-    \item \textbf{Family B (Security Invariants):} Verifies PCR-bound unseal refusal (B1), timestamp freshness (B2), replay rejection (B3), denial of unauthorized Vault reads (B4), absence of plaintext seeds at rest (B5), ZTNA session expiry (B6), unreachability outside an authorized identity (B7), envelope integrity (B8), and revocation of the bootstrap token after setup (B9).
+    \item \textbf{Family A (Red-Team and Attack Surface):} Validates zero inbound port exposure via Nmap \cite{nmap} (A1), runs an authenticated vulnerability scan (A2), and executes the bounded LLM API regression campaign of Section~\ref{sec:evaluation} with a cloud model (A3) and, as planned, an on-premises model (A4).
+    \item \textbf{Family B (Security Invariants):} Verifies PCR-bound unseal refusal (B1, planned), timestamp freshness (B2), replay rejection (B3), denial of unauthorized Vault reads (B4), absence of plaintext seeds at rest (B5), ZTNA session expiry (B6), unreachability outside an authorized identity (B7), envelope integrity (B8), and revocation of the bootstrap token after setup (B9).
     \item \textbf{Family C (Hardware Tiers, planned):} Covers SGX attestation of the initializer (C1), TDX attestation with a vTPM policy (C2), and non-exportability of the TPM-delegated HMAC key (C3).
     \item \textbf{Family D (Resilience and Boundary, planned):} Covers server-side PCR mismatch (D1), Raft failover and unseal RTO (D2), endpoint DoS (D3), fail-secure edge behavior (D4), defense impairment (D5), container hardening (D6), cross-transport replay across REST and MQTT (D7), clock-manipulation rejection (D8), and audit-trail completeness (D9).
 \end{itemize}
@@ -350,7 +350,7 @@ TA0008 & T1021 Remote Services & 12.0\% & \textbf{0.0\%} \\
 \label{sec:evaluation}
  
 \subsection{Evaluation Metrics}
-We use the following metrics to quantify security and performance:
+We use the following metrics to quantify security and resilience:
 \begin{enumerate}
     \item \textbf{Adversarial Bypass Rate ($P_{\text{bypass}}$):} The proportion of automated attack runs resulting in unauthorized access:
     \begin{equation}
@@ -367,30 +367,18 @@ We use the following metrics to quantify security and performance:
     \text{RTO}_{\text{restart}} \approx t_{\text{tpm\_unseal}} \approx 300\text{ ms}
     \end{equation}
     for a node that restarts and must be unsealed, a projected $99.8\%$ reduction compared to manual unsealing ($\sim 3$~minutes). In a Raft cluster, standby nodes are already unsealed, so leader failover depends on the election time rather than on unsealing; both values are estimates until test D2 is executed.
-    \item \textbf{Authentication Overhead ($\Delta T_{\text{auth}}$):}
-    \begin{equation}
-    \Delta T_{\text{auth}} = T_{\text{ZeroTPM}} - T_{\text{Software}} \approx 195 - 120 = 75\text{ ms}
-    \end{equation}
 \end{enumerate}
  
 \subsection{Autonomous LLM-Driven Red-Teaming Framework}
 To validate ZeroTPM against adaptive threats, we developed an autonomous red-teaming harness, in the line of LLM-driven penetration-testing tools such as PentestGPT \cite{llm_redteaming_2024}, implementing two distinct operational engines:
 \begin{itemize}
     \item \textbf{Cloud-Orchestrated Engine (\texttt{pentest.py}):} Leverages Google Gemini 2.5 Flash/Pro \cite{gemini_2_flash} as an autonomous cognitive planner to dynamically generate multi-stage exploit payloads from service banners (test A3).
-    \item \textbf{On-Premises Air-Gapped Engine (\texttt{pentestv3.py}):} Deploys a localized Llama~3-based model (\texttt{cyberllama}) via Ollama \cite{cyber_llama}, communicating with the Greenbone Vulnerability Manager (OpenVAS/GVM \cite{openvas_gvm}) daemon over an encrypted TLS connection via the Greenbone Management Protocol (GMP) (tests A2 and A4).
+    \item \textbf{On-Premises Air-Gapped Engine (\texttt{pentestv3.py}):} Deploys a localized Llama~3-based model (\texttt{cyberllama}) via Ollama \cite{cyber_llama}, communicating with the Greenbone Vulnerability Manager (OpenVAS/GVM \cite{openvas_gvm}) daemon over an encrypted TLS connection via the Greenbone Management Protocol (GMP) (test A2; its LLM regression, test A4, is planned).
 \end{itemize}
  
-Table~\ref{tab:redteam_results} summarizes the bypass rates over 500 runs (five scenarios, 100 runs each). The software-only stack reached an average bypass rate of $18.4\%$ (95\% Wilson interval $[15.2\%, 22.0\%]$), peaking at $35.0\%$ for unsecured credentials, whereas no run bypassed ZeroTPM ($0.0\%$; pooled upper bound $0.76\%$).
+Table~\ref{tab:redteam_results} summarizes the bypass rates of the cloud engine (test A3) over 500 runs (five scenarios, 100 runs each). The software-only stack reached an average bypass rate of $18.4\%$ (95\% Wilson interval $[15.2\%, 22.0\%]$), peaking at $35.0\%$ for unsecured credentials, whereas no run bypassed ZeroTPM ($0.0\%$; pooled upper bound $0.76\%$).
 
 These scenarios emulate the listed techniques at the API level; host-level scraping of $K$ from process memory (T1003) remains open in the released path (Fig.~\ref{fig:attack_tree}, attack 1.2).
- 
-\subsection{Latency and Hardware Performance Benchmarks}
-Performance measurements on the reference deployment reveal:
-\begin{itemize}
-    \item Client-side TOTP derivation takes $0.009$~ms in software after unseal (x86\_64, 20,000 iterations).
-    \item Verifier in-memory seed lookup takes $0.2$~\textmu s on cache hits (20,000 iterations), compared to an estimated $8$--$12$~ms for cold Vault KV reads over the LAN.
-    \item Total end-to-end transaction latency averages $195$~ms over ZTNA, an overhead that remains acceptable for automated machine-to-machine transactions.
-\end{itemize}
  
 \section{Resilience, High Availability, and Post-Quantum Roadmap}
 \label{sec:resilience}
