@@ -37,7 +37,7 @@ import hashlib
 from typing import Optional
 
 # ── Tunables (kept in sync with the agents via .env) ─────────────────────────
-DEFAULT_TS_SKEW = 90          # max |now - ts| accepted, in seconds
+DEFAULT_TS_SKEW = 60          # max |now - ts| accepted, in seconds (= TOTP step X, so W = 1 covers it)
 NONCE_BYTES = 16              # 128-bit single-use nonce
 _SEP = "|"                    # field separator inside the MAC pre-image
 

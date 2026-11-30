@@ -130,7 +130,7 @@ Empirical studies quantify how often static credentials leak from software artif
 \toprule
 \textbf{STRIDE Category} & \textbf{Threat Vector (MITRE ATT\&CK)} & \textbf{Targeted Asset} & \textbf{ZeroTPM Hardware/Network Countermeasure} & \textbf{Test ID} \\
 \midrule
-\textbf{Spoofing} & Identity spoofing, credential and envelope replay, including cross-transport replay (REST vs.\ MQTT) (\textit{T1078 Valid Accounts, T1550 Use Alternate Authentication Material}) & IoT Edge Agent, REST API, MQTT Broker & TOTP seed sealed under a PCR-bound TPM 2.0 policy; per-identity ZTNA resource policy and session expiry; 16-byte random nonces; clock-skew window ($|\text{now} - \tau| \le 90\text{ s}$); per-process replay cache; shared Redis \cite{redis_cache} store planned (D7) & B2, B3, B6, B7, D7, D8 \\
+\textbf{Spoofing} & Identity spoofing, credential and envelope replay, including cross-transport replay (REST vs.\ MQTT) (\textit{T1078 Valid Accounts, T1550 Use Alternate Authentication Material}) & IoT Edge Agent, REST API, MQTT Broker & TOTP seed sealed under a PCR-bound TPM 2.0 policy; per-identity ZTNA resource policy and session expiry; 16-byte random nonces; clock-skew window ($|\text{now} - \tau| \le 60\text{ s}$); per-process replay cache; shared Redis \cite{redis_cache} store planned (D7) & B2, B3, B6, B7, D7, D8 \\
 \addlinespace
 \textbf{Tampering} & Host firmware modification, bit-flipping in transit (\textit{T1542 Pre-OS Boot, T1565 Data Manipulation}) & Measurement PCRs (0, 7), in-transit auth payload & Boot measurement via CRTM/Secure Boot; dynamic HMAC envelope $\langle id, n, \tau, M \rangle$ verified in constant time & B1, B8, D1 \\
 \addlinespace
@@ -304,7 +304,7 @@ where $n \in \{0,1\}^{128}$ is a cryptographically secure 128-bit random nonce (
  
 Upon receipt, the verifier executes the following checks (Fig.~\ref{fig:runtime}):
 \begin{enumerate}
-    \item \textbf{Freshness Verification:} Checks that $|\text{now} - \tau| \le S$, with skew bound $S = 90$~seconds.
+    \item \textbf{Freshness Verification:} Checks that $|\text{now} - \tau| \le S$, with skew bound $S = 60$~seconds, equal to the TOTP step $X$, so that every fresh envelope falls within the $\pm W$ window.
     \item \textbf{Candidate Search:} Computes candidate MAC values across the time steps $\{T-1, T, T+1\}$ (window $W = 1$) and compares them using \texttt{hmac.compare\_digest} to prevent timing side-channel attacks.
     \item \textbf{Replay Check:} After a MAC match, rejects the envelope if nonce $n$ was already observed within the active window and otherwise records $n$; the released cache is local to the verifier process (shared store planned, D7).
 \end{enumerate}
@@ -357,6 +357,7 @@ We use the following metrics to quantify security and resilience:
     P_{\text{bypass}} = \frac{N_{\text{success}}}{N_{\text{total}}} \times 100\%
     \end{equation}
     where $N_{\text{total}} = 100$ runs per scenario (500 in total). The observed $P_{\text{bypass}} = 0.0\%$ yields a $95\%$ Wilson score interval \cite{wilson_score} of $[0.0\%, 3.7\%]$ per scenario and $[0.0\%, 0.76\%]$ pooled over the five scenarios.
+    \item \textbf{Envelope False-Acceptance Rate (FAR):} The proportion of adversarial envelopes accepted by the verifier, $\text{FAR} = N_{\text{accepted}}/N_{\text{attempts}}$, reported per attack class with a $95\%$ Wilson interval; its counterpart, the false-rejection rate (FRR), is the proportion of legitimate envelopes rejected (Section~\ref{sec:envelope_far}).
     \item \textbf{Attack Surface Reduction ($\Delta \text{ASR}$):}
     \begin{equation}
     \Delta \text{ASR} = \left(1 - \frac{\text{Open Ports}_{\text{ZeroTPM}}}{\text{Open Ports}_{\text{Baseline}}}\right) \times 100\% = 100\%
@@ -380,6 +381,35 @@ Table~\ref{tab:redteam_results} summarizes the bypass rates of the cloud engine 
 
 These scenarios emulate the listed techniques at the API level; host-level scraping of $K$ from process memory (T1003) remains open in the released path (Fig.~\ref{fig:attack_tree}, attack 1.2).
  
+\begin{table}[!t]
+\caption{Verifier Acceptance of Adversarial and Legitimate Envelopes ($10{,}000$ Attempts per Class; $S = X = 60$~s, $W = 1$)}
+\label{tab:envelope_far}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\columnwidth}{@{}Ycc@{}}
+\toprule
+\textbf{Envelope class} & \textbf{Accepted} & \textbf{95\% Wilson} \\
+\midrule
+Forged MAC without $K$ (guessed OTP) & 0 & $[0, 0.04\%]$ \\
+Valid envelope under another device's $K$ & 0 & $[0, 0.04\%]$ \\
+Tampered $M$ (one hex digit) & 0 & $[0, 0.04\%]$ \\
+Tampered $n$ (one hex digit) & 0 & $[0, 0.04\%]$ \\
+Tampered $\tau$ (shift of $1$ to $S$~s) & 0 & $[0, 0.04\%]$ \\
+Replay of a captured envelope & 0 & $[0, 0.04\%]$ \\
+Stale $\tau$ ($S{+}1$ to $S{+}600$~s) & 0 & $[0, 0.04\%]$ \\
+Bare OTP without envelope & 0 & $[0, 0.04\%]$ \\
+\midrule
+\multicolumn{3}{@{}l}{\textit{Legitimate envelopes (rejected = false rejection)}} \\
+Client clock offset in $[-S, +S]$ & 0 rejected & $[0, 0.04\%]$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Verifier Robustness Against Envelope Attacks}
+\label{sec:envelope_far}
+To complement the API-level campaign with a reproducible measurement of the envelope check itself, we drove the released verifier with $10{,}000$ envelopes for each of eight attack classes drawn from the Spoofing and Tampering rows of Table~\ref{tab:stride_model}: forgery without $K$, an envelope produced under another device's key, single-field tampering of $M$, $n$, or $\tau$, replay of a captured envelope, a stale timestamp, and a bare OTP sent without an envelope. Table~\ref{tab:envelope_far} reports the results. No adversarial envelope was accepted, giving a per-class FAR upper bound of $0.04\%$ and a pooled bound of $0.005\%$ over the $80{,}000$ attempts (95\% Wilson). Legitimate envelopes with a client clock offset within $\pm S$ were all accepted (FRR $0\%$, upper bound $0.04\%$), while offsets beyond $S$ are rejected by the freshness check by design. These results quantify tests B2, B3, and B8; they evaluate the verifier logic in isolation and do not address the in-memory exposure of $K$ (attack 1.2) or cross-channel replay (attack 2.2). The evaluation script is released with the prototype.
+
 \section{Resilience, High Availability, and Post-Quantum Roadmap}
 \label{sec:resilience}
 
