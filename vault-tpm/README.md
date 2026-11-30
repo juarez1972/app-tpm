@@ -516,9 +516,9 @@ listener "tcp" {
 
 The stack runs Vault in **server/production mode** — there is no `-dev` flag and no default `root` token. Initialization and unsealing are handled entirely by `vault_initializer.py`, with keys sealed in the host TPM. There are **no plaintext `.txt` key dumps**.
 
-### Optional: bind unseal to boot state (PCR policy)
+### Bind unseal to boot state (PCR policy)
 
-To mitigate evil-maid / offline-tamper scenarios, the seal step can be extended with a **PCR policy** (e.g. `sha256:0,2,4,7`) so `tpm2_unseal` only succeeds when the measured boot state matches. This makes unseal fail after firmware/kernel changes until the blobs are re-sealed — a deliberate trade-off. (Not enabled by default in `vault_initializer.py`.)
+To mitigate evil-maid / offline-tamper scenarios, every seal step (`vault_initializer.py`, `revoke_root_token.sh`, `iot-tpm/.../init_device.sh`) binds the object to a **PCR policy** — `TPM_PCR_POLICY`, default `sha256:0,7` — so `tpm2_unseal` only succeeds when the measured boot state matches. This makes unseal fail after firmware/Secure Boot changes until the blobs are re-sealed — a deliberate trade-off. Blobs sealed by earlier versions (no policy) must be re-provisioned; `TPM_PCR_POLICY=` (empty) disables the policy for development only.
 
 ### Software TPM (swtpm) for CI/CD
 

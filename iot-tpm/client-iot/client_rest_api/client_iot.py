@@ -51,6 +51,8 @@ API_PASS = os.getenv("API_PASS")
 TPM_DATA_DIR   = os.getenv("TPM_DATA_DIR", "./tpm-data")
 TPM_SRK_HANDLE = os.getenv("TPM_SRK_HANDLE", "0x81010001")
 TPM2TOOLS_TCTI = os.getenv("TPM2TOOLS_TCTI", "device:/dev/tpmrm0")
+# Política PCR usada no selamento (init_device.sh). Vazio = objeto sem política.
+TPM_PCR_POLICY = os.getenv("TPM_PCR_POLICY", "sha256:0,7").strip()
 
 # Fallback de desenvolvimento (sem TPM)
 FALLBACK_OTP_SECRET = os.getenv("OTP_SECRET")
@@ -106,7 +108,8 @@ def unseal_otp_secret() -> str | None:
         )
         # Unseal — saída capturada em memória (stdout), nunca em disco
         result = subprocess.run(
-            ["tpm2_unseal", "-c", ctx],
+            ["tpm2_unseal", "-c", ctx]
+            + (["-p", f"pcr:{TPM_PCR_POLICY}"] if TPM_PCR_POLICY else []),
             capture_output=True, check=True, env=env,
         )
         secret = result.stdout.decode().strip()
