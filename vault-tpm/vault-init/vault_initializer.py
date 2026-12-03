@@ -93,10 +93,15 @@ def flush_transient():
     o próximo tpm2_create/tpm2_load falha com 0x902 ("out of memory for object
     contexts"). Chamamos isto após cada operação para manter os slots livres.
     """
-    try:
-        _tpm(["tpm2_flushcontext", "-t"], timeout=10)
-    except Exception:
-        pass
+    # -t objetos transientes; -s sessões carregadas; -l sessões salvas. Com a
+    # política PCR cada tpm2_createpolicy/tpm2_create abre sessões de política;
+    # sem liberá-las o swtpm esgota os contextos (0x903 "out of memory for
+    # session contexts") a partir do 5º/6º selamento.
+    for flag in ("-t", "-s", "-l"):
+        try:
+            _tpm(["tpm2_flushcontext", flag], timeout=10)
+        except Exception:
+            pass
 
 
 # ----------------------------------------------------------------------------
