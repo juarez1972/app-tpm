@@ -14,6 +14,13 @@
 #   5. RECUPERAÇÃO ENTRE BOOTS: reinicia o Vault SELADO (sem reinicializar) e roda
 #      o initializer de novo — ele deve RECUPERAR as chaves do TPM e destravar,
 #      provando que o SRK persistente funciona entre reinícios.
+#   6. B9 — REVOGAÇÃO DO ROOT TOKEN: executa a etapa de operador
+#      (scripts/revoke_root_token.sh) e verifica o estado final: o root antigo é
+#      rejeitado (HTTP 403), o app_token selado no TPM autentica só com a
+#      app-policy (sem root) e não executa operações administrativas, nenhum
+#      token fica em texto claro em tpm-data, e o auto-unseal no boot continua
+#      funcionando sem o root. A revogação NÃO é feita pelo initializer: é uma
+#      etapa de operador, e este passo testa o resultado dessa etapa.
 #
 # Uso local (Linux com swtpm, tpm2-tools, python3, e o binário 'vault'):
 #   cd vault-tpm && ./ci/test_seal_unseal.sh
@@ -198,6 +205,98 @@ assert_init()     { [ "$(seal_status_field initialized)" = "True" ] || { fail "e
 run_initializer() { python3 "${INITIALIZER}"; }
 
 # ---------------------------------------------------------------------------
+# B9 — root token revogado após o setup
+# ---------------------------------------------------------------------------
+# Imprime apenas o código HTTP de uma chamada à API do Vault. Nunca ecoa o token.
+#   http_code_of <token> <METHOD> <path> [json-body]
+http_code_of() {
+  local token="$1" method="$2" path="$3" body="${4:-}"
+  if [ -n "${body}" ]; then
+    curl -s -o /dev/null -w '%{http_code}' -X "${method}" \
+      -H "X-Vault-Token: ${token}" -H 'Content-Type: application/json' \
+      --data "${body}" "${VAULT_ADDR}/v1/${path}" 2>/dev/null || true
+  else
+    curl -s -o /dev/null -w '%{http_code}' -X "${method}" \
+      -H "X-Vault-Token: ${token}" "${VAULT_ADDR}/v1/${path}" 2>/dev/null || true
+  fi
+}
+
+# Falha (exit 10) se o código HTTP de uma chamada não for o esperado.
+#   expect_code <esperado> <descrição> <token> <METHOD> <path> [json-body]
+expect_code() {
+  local want="$1" what="$2"; shift 2
+  local got; got="$(http_code_of "$@")"
+  [ "${got}" = "${want}" ] || { fail "${what}: esperava HTTP ${want}, obteve ${got}"; exit 10; }
+}
+
+test_b9_root_revocation() {
+  local old_root="$1" app_token code
+
+  step "B9: operador revoga o root token e o estado final é verificado"
+
+  # Pré-condição: o initializer NÃO revoga o root; ele ainda autentica.
+  expect_code 200 "pré-condição (root autentica antes da revogação)" \
+    "${old_root}" GET auth/token/lookup-self
+  info "pré-condição ok: o root autentica (a revogação é uma etapa de operador)."
+
+  # Etapa de operador, sem --dry-run. Usa as variáveis já exportadas
+  # (VAULT_ADDR, TPM_DATA_DIR, TPM2TOOLS_TCTI, TPM_SRK_HANDLE).
+  bash "${PROJECT_DIR}/scripts/revoke_root_token.sh" \
+    || { fail "revoke_root_token.sh falhou"; exit 10; }
+
+  # Critério de aprovação do B9: o root antigo é rejeitado.
+  code="$(http_code_of "${old_root}" GET auth/token/lookup-self)"
+  case "${code}" in
+    403|400) ok "root token rejeitado após a revogação (HTTP ${code})." ;;
+    *) fail "root token ainda válido após a revogação (HTTP ${code})"; exit 10 ;;
+  esac
+
+  # O token de menor privilégio foi selado no TPM (não em texto claro).
+  [ -f "${TPM_DATA_DIR}/app_token.enc.pub" ] && [ -f "${TPM_DATA_DIR}/app_token.enc.priv" ] \
+    || { fail "app_token selado não encontrado em tpm-data"; exit 10; }
+  app_token="$(TOKEN_BASENAME=app_token bash "${PROJECT_DIR}/scripts/get_root_token.sh" --quiet)"
+  [ -n "${app_token}" ] || { fail "não consegui recuperar o app_token do TPM"; exit 10; }
+  [ "${app_token}" != "${old_root}" ] || { fail "app_token é igual ao root token"; exit 10; }
+
+  # O app_token autentica apenas com a app-policy, sem 'root'.
+  curl -s -H "X-Vault-Token: ${app_token}" "${VAULT_ADDR}/v1/auth/token/lookup-self" \
+    > "${WORK_DIR}/lookup_app.json"
+  python3 -c "
+import json, sys
+p = json.load(open(sys.argv[1]))['data']['policies']
+sys.exit(0 if ('app-policy' in p and 'root' not in p) else 1)" "${WORK_DIR}/lookup_app.json" \
+    || { fail "app_token com policies inesperadas (esperado: app-policy e sem root)"; exit 10; }
+  rm -f "${WORK_DIR}/lookup_app.json"
+  ok "app_token autentica somente com app-policy (sem root)."
+
+  # O app_token não executa operações administrativas.
+  expect_code 403 "app_token não pode escrever policies" \
+    "${app_token}" PUT sys/policies/acl/b9-probe \
+    '{"policy":"path \"*\" { capabilities = [\"sudo\"] }"}'
+  expect_code 403 "app_token não pode criar tokens" \
+    "${app_token}" POST auth/token/create '{"policies":["root"]}'
+  ok "app_token não consegue escrever policies nem criar tokens (HTTP 403)."
+
+  # Nenhum dos dois tokens aparece em texto claro em tpm-data.
+  local t
+  for t in "${old_root}" "${app_token}"; do
+    if grep -rqF -- "${t}" "${TPM_DATA_DIR}"; then
+      fail "token encontrado em texto claro em tpm-data"; exit 10
+    fi
+  done
+  ok "nenhum token em texto claro em tpm-data."
+
+  # Coexistência B9 + U1: sem o root, o auto-unseal no boot continua funcionando.
+  restart_vault_sealed
+  assert_sealed
+  run_initializer
+  assert_unsealed
+  expect_code 200 "app_token deve continuar válido após o reboot" \
+    "${app_token}" GET auth/token/lookup-self
+  ok "após reboot: Vault destravado só com chaves do TPM e app_token ainda válido."
+}
+
+# ---------------------------------------------------------------------------
 # Fluxo do teste
 # ---------------------------------------------------------------------------
 main() {
@@ -270,8 +369,10 @@ main() {
   rm -f /tmp/lookup.json
   ok "root token AUTENTICA no Vault (lookup-self HTTP 200, policies=${policies})."
 
+  test_b9_root_revocation "${ROOT_TOKEN}"
+
   echo
-  ok "Todas as asserções passaram: init real + seal/unseal + recuperação entre boots + root token do TPM."
+  ok "Todas as asserções passaram: init real + seal/unseal + recuperação entre boots + root token do TPM + B9 (revogação do root)."
 }
 
 main "$@"
