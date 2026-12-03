@@ -234,7 +234,7 @@ ZeroTPM establishes defense-in-depth across three synergistic layers (Fig.~\ref{
  & B6 & ZTNA session expiry and re-authentication & Session persistence; T1078 & Expired session denied & prototype \\
  & B7 & Out-of-context access with captured material & Reachability; T1021/T1550 & Not reachable outside an authorized identity & prototype \\
  & B8 & Envelope disclosure, replay, tampering, mode & Integrity and replay; T1040/T1550 & OTP absent; tampered or stale envelope rejected; plain mode refused & prototype \\
-& B9 & Root token revoked by the operator script (live check) & Privilege reuse; T1552/T1078 & Revoked root token rejected by \texttt{lookup-self}; remaining token holds only the application policy, also after a reboot & \textit{planned} \\
+& B9 & Root token revoked by the operator script (live check) & Privilege reuse; T1552/T1078 & Revoked root token rejected by \texttt{lookup-self}; remaining token holds only the application policy, also after a reboot & prototype \\
 \midrule
 \textbf{Family C} & C1 & SGX attestation of the initializer (high tier) & Initializer identity & Approved enclave verified before unseal & \textit{planned} \\
  & C2 & TDX attestation and vTPM policy (critical tier) & Confidential-VM identity & Approved TD measurement and vTPM PCR policy verified & \textit{planned} \\
@@ -316,7 +316,7 @@ Upon receipt, the verifier executes the following checks (Fig.~\ref{fig:runtime}
 ZeroTPM defines a post-deployment validation suite with four test families (Families A--D), detailed in Table~\ref{tab:test_suite}. The suite is designed to run after each \texttt{terraform apply} and gate promotion to production (Fig.~\ref{fig:logical}). Families A and B are executed on the reference prototype, except tests A4 and B1; Families C and D are specified and planned:
 \begin{itemize}
     \item \textbf{Family A (Red-Team and Attack Surface):} Validates zero inbound port exposure via Nmap \cite{nmap} (A1), runs an authenticated vulnerability scan (A2), and executes the bounded LLM API regression campaign of Section~\ref{sec:evaluation} with a cloud model (A3) and, as planned, an on-premises model (A4).
-    \item \textbf{Family B (Security Invariants):} Verifies PCR-bound unseal refusal (B1, planned), timestamp freshness (B2), replay rejection (B3), denial of unauthorized Vault reads (B4), absence of plaintext seeds at rest (B5), ZTNA session expiry (B6), unreachability outside an authorized identity (B7), envelope integrity (B8), and operator revocation of the root token (B9, planned).
+    \item \textbf{Family B (Security Invariants):} Verifies PCR-bound unseal refusal (B1, planned), timestamp freshness (B2), replay rejection (B3), denial of unauthorized Vault reads (B4), absence of plaintext seeds at rest (B5), ZTNA session expiry (B6), unreachability outside an authorized identity (B7), envelope integrity (B8), and operator revocation of the root token (B9).
     \item \textbf{Family C (Hardware Tiers, planned):} Covers SGX attestation of the initializer (C1), TDX attestation with a vTPM policy (C2), and non-exportability of the TPM-delegated HMAC key (C3).
     \item \textbf{Family D (Resilience and Boundary, planned):} Covers server-side PCR mismatch (D1), Raft failover and unseal RTO (D2), endpoint DoS (D3), fail-secure edge behavior (D4), defense impairment (D5), container hardening (D6), cross-transport replay across REST and MQTT (D7), clock-manipulation rejection (D8), and audit-trail completeness (D9).
 \end{itemize}
