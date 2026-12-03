@@ -19,7 +19,7 @@ This module implements **Layer 3 (network enforcement / ZTNA)** of the `app-tpm`
 ## 1. Why Twingate (on-premises Connector)
 
 - **No inbound ports:** the Connector makes outbound-only connections to the
-  Twingate Relay. No port needs to be opened in the PPGIA96 firewall.
+  Twingate Relay. No port needs to be opened in the Server B firewall.
 - **Identity-based access:** users/devices authenticate to Twingate; the
   Connector only forwards traffic to Resources authorized by policy.
 - **Complements TOTP + TPM:** even if a TOTP credential leaks, it cannot be used
@@ -34,7 +34,7 @@ This module implements **Layer 3 (network enforcement / ZTNA)** of the `app-tpm`
                                        ▲  (outbound only)
                                        │
 ┌──────────────────────────────────────────────────────────┐
-│  PPGIA96  (production)                                     │
+│  Server B  (production)                                     │
 │                                                            │
 │   ┌────────────────┐   ┌───────────────┐   ┌───────────┐  │
 │   │ Vault          │   │ IoT Server    │   │ Twingate  │  │
@@ -48,24 +48,24 @@ This module implements **Layer 3 (network enforcement / ZTNA)** of the `app-tpm`
 └──────────────────────────────────────────────────────────┘
 
 ┌──────────────────────────────────────────────────────────┐
-│  PPGIA95  (testing / validation)                           │
+│  Server A  (testing / validation)                           │
 │                                                            │
 │   ┌──────────────────────┐   ┌──────────────────────────┐ │
 │   │ Security tests       │   │ IoT client/server         │ │
 │   │ (pentest/)           │   │ for validation (iot-tpm)  │ │
 │   └──────────────────────┘   └──────────────────────────┘ │
-│   Accesses the PPGIA96 resources through Twingate.        │
+│   Accesses the Server B resources through Twingate.        │
 └──────────────────────────────────────────────────────────┘
 ```
 
 | Server | Role | Components |
 |---|---|---|
-| **PPGIA96** | Production | Vault (`vault-tpm`, `:8200`), IoT server (`iot-tpm`, REST `:5000` / MQTT `:8883`), **Twingate Connector** (this directory) |
-| **PPGIA95** | Testing / validation | Security tests (`pentest/`) and IoT client/server for validation (`iot-tpm`), accessing the PPGIA96 resources via Twingate |
+| **Server B** | Production | Vault (`vault-tpm`, `:8200`), IoT server (`iot-tpm`, REST `:5000` / MQTT `:8883`), **Twingate Connector** (this directory) |
+| **Server A** | Testing / validation | Security tests (`pentest/`) and IoT client/server for validation (`iot-tpm`), accessing the Server B resources via Twingate |
 
 ---
 
-## 3. Connector deployment (PPGIA96)
+## 3. Connector deployment (Server B)
 
 ### 3.1 Generate the tokens in the Admin Console
 
@@ -87,7 +87,7 @@ Check the status:
 
 ```bash
 docker compose logs -f twingate-connector      # should show "Connected"
-docker exec twingate-connector-ppgia96 ./connectord --version
+docker exec twingate-connector-serverb ./connectord --version
 ```
 
 In the Admin Console, the Connector shows up as **Online**.
@@ -109,37 +109,37 @@ In the Admin Console, the Connector shows up as **Online**.
 
 ## 4. Publish the internal Resources
 
-In the Admin Console (**Resources → Add Resource**), point to the PPGIA96
+In the Admin Console (**Resources → Add Resource**), point to the Server B
 services using the Connector from this directory. Suggested Resources:
 
 | Resource | Internal address (from the Connector) | Use |
 |---|---|---|
-| Vault (vault-tpm) | `http://127.0.0.1:8200` or the PPGIA96 internal IP | Read/write of TOTP seeds by `device_id` |
+| Vault (vault-tpm) | `http://127.0.0.1:8200` or the Server B internal IP | Read/write of TOTP seeds by `device_id` |
 | IoT Server REST | `http://127.0.0.1:5000` | `POST /login`, `POST /verify` |
 | IoT Server MQTT | `mqtt://127.0.0.1:8883` | TOTP publish/verify |
 
 Then create a **Group** and a **Policy** granting these Resources only to
-authorized users/devices (for example, PPGIA95 and the administration
-workstations). No other traffic reaches PPGIA96.
+authorized users/devices (for example, Server A and the administration
+workstations). No other traffic reaches Server B.
 
-### 4.1 Example: IoT server Resource + Policy granting PPGIA95
+### 4.1 Example: IoT server Resource + Policy granting Server A
 
-The goal is: **only PPGIA95** (and administrators) may reach the PPGIA96 IoT
+The goal is: **only Server A** (and administrators) may reach the Server B IoT
 server; any other source is blocked.
 
 #### Through the Admin Console UI
 
-1. **Group** — create the `ppgia95-validation` group and associate with it the
-   user/service running the IoT client on PPGIA95 (**Team → Groups → Add Group**).
+1. **Group** — create the `servera-validation` group and associate with it the
+   user/service running the IoT client on Server A (**Team → Groups → Add Group**).
 2. **Resource** — **Resources → Add Resource**:
-   - **Address:** `10.0.0.96` (PPGIA96 internal IP) or an internal alias, e.g.
-     `iot.ppgia96.local`.
-   - **Connector:** the Connector from this directory (`twingate-connector-ppgia96`).
+   - **Address:** `10.0.0.96` (Server B internal IP) or an internal alias, e.g.
+     `iot.serverb.local`.
+   - **Connector:** the Connector from this directory (`twingate-connector-serverb`).
    - **Restrict ports (recommended):** `TCP 5000` (REST) and/or `TCP 8883` (MQTT).
-     This way, even when authorized, PPGIA95 only reaches the IoT service ports —
+     This way, even when authorized, Server A only reaches the IoT service ports —
      the Vault (`:8200`) stays in a separate Resource, granted to admins only.
 3. **Policy / Access** — on the Resource's **Access** tab, add the
-   `ppgia95-validation` group. Set the **Security Policy** to require MFA and,
+   `servera-validation` group. Set the **Security Policy** to require MFA and,
    optionally, device posture checks. Without belonging to that group, no host
    can even see the Resource.
 
@@ -160,21 +160,21 @@ provider "twingate" {
   api_token  = var.twingate_api_token     # Admin Console API token
 }
 
-# On-premises Connector running on PPGIA96 (this directory).
-data "twingate_remote_network" "ppgia96" {
-  name = "ppgia96"
+# On-premises Connector running on Server B (this directory).
+data "twingate_remote_network" "serverb" {
+  name = "serverb"
 }
 
-# Group representing the PPGIA95 validation server.
-resource "twingate_group" "ppgia95_validation" {
-  name = "ppgia95-validation"
+# Group representing the Server A validation server.
+resource "twingate_group" "servera_validation" {
+  name = "servera-validation"
 }
 
-# Resource: PPGIA96 IoT server, restricted to the REST/MQTT ports.
-resource "twingate_resource" "iot_ppgia96" {
-  name              = "IoT Server (PPGIA96)"
-  address           = "10.0.0.96"                       # PPGIA96 internal IP
-  remote_network_id = data.twingate_remote_network.ppgia96.id
+# Resource: Server B IoT server, restricted to the REST/MQTT ports.
+resource "twingate_resource" "iot_serverb" {
+  name              = "IoT Server (Server B)"
+  address           = "10.0.0.96"                       # Server B internal IP
+  remote_network_id = data.twingate_remote_network.serverb.id
 
   protocols = {
     allow_icmp = true
@@ -185,12 +185,12 @@ resource "twingate_resource" "iot_ppgia96" {
     udp = { policy = "DENY_ALL" }
   }
 
-  # Access policy: only the PPGIA95 group, with mandatory MFA.
+  # Access policy: only the Server A group, with mandatory MFA.
   access_group {
-    group_id           = twingate_group.ppgia95_validation.id
+    group_id           = twingate_group.servera_validation.id
     security_policy_id = data.twingate_security_policy.mfa.id
 
-    # Periodic re-authorization (relogin) of the PPGIA95 access.
+    # Periodic re-authorization (relogin) of the Server A access.
     access_policy {
       mode     = "AUTO_LOCK"
       duration = "7d"
@@ -206,7 +206,7 @@ data "twingate_security_policy" "mfa" {
 
 > **Least-privilege principle:** publish the **Vault** (`:8200`) as a
 > **separate** Resource, associated only with an administrators group — never
-> with `ppgia95-validation`. PPGIA95 only needs to talk to the IoT server;
+> with `servera-validation`. Server A only needs to talk to the IoT server;
 > direct Vault access must not be granted to the testing environment.
 
 ### 4.2 Required API token and running Terraform
@@ -217,7 +217,7 @@ The `Twingate/twingate` provider authenticates with an **API token** (distinct
 from the Connector tokens). To generate it:
 
 1. In the Admin Console, go to **Settings → API → Generate Token**.
-2. Give it a descriptive name (e.g., `terraform-ppgia96`).
+2. Give it a descriptive name (e.g., `terraform-serverb`).
 3. Select the **Read, Write & Provision** permission — required for Terraform
    to create Groups, Resources, and Policies.
 4. Copy the token immediately: it is **not shown again** after you close the
@@ -271,17 +271,17 @@ plan. Resource actions are indicated with the following symbols:
 
 Terraform will perform the following actions:
 
-  # twingate_group.ppgia95_validation will be created
-  + resource "twingate_group" "ppgia95_validation" {
+  # twingate_group.servera_validation will be created
+  + resource "twingate_group" "servera_validation" {
       + id   = (known after apply)
-      + name = "ppgia95-validation"
+      + name = "servera-validation"
     }
 
-  # twingate_resource.iot_ppgia96 will be created
-  + resource "twingate_resource" "iot_ppgia96" {
+  # twingate_resource.iot_serverb will be created
+  + resource "twingate_resource" "iot_serverb" {
       + address           = "10.0.0.96"
       + id                = (known after apply)
-      + name              = "IoT Server (PPGIA96)"
+      + name              = "IoT Server (Server B)"
       + remote_network_id  = "UmVtb3RlTmV0d29yazoxMjM0"
       + protocols          = {
           + allow_icmp = true
@@ -309,18 +309,18 @@ Do you want to perform these actions?
 
   Enter a value: yes
 
-twingate_group.ppgia95_validation: Creating...
-twingate_group.ppgia95_validation: Creation complete after 1s [id=R3JvdXA6ODkw]
-twingate_resource.iot_ppgia96: Creating...
-twingate_resource.iot_ppgia96: Creation complete after 2s [id=UmVzb3VyY2U6MzQwNDQ3]
+twingate_group.servera_validation: Creating...
+twingate_group.servera_validation: Creation complete after 1s [id=R3JvdXA6ODkw]
+twingate_resource.iot_serverb: Creating...
+twingate_resource.iot_serverb: Creation complete after 2s [id=UmVzb3VyY2U6MzQwNDQ3]
 
 Apply complete! Resources: 2 added, 0 changed, 0 destroyed.
 ```
 
 The `id` values are opaque Base64 (a Twingate Admin API convention) and are used
 for `terraform import` or cross-reference. After the apply, the **IoT Server
-(PPGIA96)** Resource appears in the Admin Console associated with the
-`ppgia95-validation` group, and only that group's members (with MFA) can reach
+(Server B)** Resource appears in the Admin Console associated with the
+`servera-validation` group, and only that group's members (with MFA) can reach
 the IoT server.
 
 > To also publish the Vault as an admin-restricted Resource, replicate the
@@ -333,9 +333,9 @@ the IoT server.
 
 1. The IoT device is provisioned by `iot-tpm/.../scripts/init_device.sh`: a
    **random TOTP seed** is generated, **sealed in the device's TPM**, and
-   **registered in the PPGIA96 Vault** (by `device_id`).
-2. The IoT server (PPGIA96) reads the seed from Vault and validates the TOTP.
-3. All communication between the client (PPGIA95) and the server (PPGIA96)
+   **registered in the Server B Vault** (by `device_id`).
+2. The IoT server (Server B) reads the seed from Vault and validates the TOTP.
+3. All communication between the client (Server A) and the server (Server B)
    travels **through Twingate**: without the granted ZTNA access, the IoT
    server endpoints and the Vault are unreachable.
 

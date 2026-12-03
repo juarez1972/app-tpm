@@ -24,7 +24,7 @@ This repository contains the reference implementation of the hybrid architecture
    - [5.2 TPM support on Linux host](#52-tpm-support-on-linux-host)
    - [5.3 SGX support on Linux host](#53-sgx-support-on-linux-host)
    - [5.4 TDX support on Linux host](#54-tdx-support-on-linux-host)
-6. [Deployment Topology (PPGIA96 / PPGIA95)](#6-deployment-topology-ppgia96--ppgia95)
+6. [Deployment Topology (Server B / Server A)](#6-deployment-topology-server-b--server-a)
 7. [Prototype Modules](#7-prototype-modules)
    - [7.1 Vault + TPM Auto-Unseal (vault-tpm/)](#71-vault--tpm-auto-unseal-vault-tpm)
    - [7.2 IoT Agent with TPM + TOTP (iot-tpm/)](#72-iot-agent-with-tpm--totp-iot-tpm)
@@ -146,7 +146,7 @@ app-tpm/
 ├── ztna/               # ZTNA via Twingate Connector — on-premises Docker (Layer 3)
 │   ├── docker-compose.yml   # twingate/connector:1
 │   ├── .env.example         # TWINGATE_NETWORK / ACCESS / REFRESH tokens
-│   └── README.md            # deploy + two-server topology (PPGIA96/PPGIA95)
+│   └── README.md            # deploy + two-server topology (Server B/Server A)
 │
 ├── pentest/            # Security and Performance Tests (Article Sections V, VI)
 │   ├── README.md            # how to run both test families (English)
@@ -422,10 +422,10 @@ sudo dmesg | grep -i tdx
 ls -l /dev/tdx_guest   # should exist as a char device
 ```
 
-## 6. Deployment Topology (PPGIA96 / PPGIA95)
+## 6. Deployment Topology (Server B / Server A)
 
 The reference deployment uses **two virtual servers**. Production services run on
-**PPGIA96**; **PPGIA95** is used for security testing and for running an IoT
+**Server B**; **Server A** is used for security testing and for running an IoT
 instance for validation. All traffic between the two servers is mediated by the
 **Twingate Connector** (ZTNA), so the production endpoints expose **no inbound
 ports**.
@@ -435,7 +435,7 @@ ports**.
                                        ▲  (outbound only)
                                        │
 ┌──────────────────────────────────────────────────────────┐
-│  PPGIA96  (production)                                     │
+│  Server B  (production)                                     │
 │   ┌────────────────┐  ┌───────────────┐  ┌─────────────┐  │
 │   │ Vault          │  │ IoT server    │  │ Twingate    │  │
 │   │ (vault-tpm)    │◄─┤ (iot-tpm)     │  │ Connector   │  │
@@ -445,19 +445,19 @@ ports**.
 └──────────────────────────────────────────────────────────┘
 
 ┌──────────────────────────────────────────────────────────┐
-│  PPGIA95  (testing / validation)                          │
+│  Server A  (testing / validation)                          │
 │   ┌──────────────────────┐  ┌──────────────────────────┐  │
 │   │ Security testing     │  │ IoT client/server for     │  │
 │   │ (pentest/)           │  │ validation (iot-tpm)      │  │
 │   └──────────────────────┘  └──────────────────────────┘  │
-│   Reaches PPGIA96 resources through Twingate (ZTNA).      │
+│   Reaches Server B resources through Twingate (ZTNA).      │
 └──────────────────────────────────────────────────────────┘
 ```
 
 | Server | Role | Components |
 |---|---|---|
-| **PPGIA96** | Production | Vault (`vault-tpm`, `:8200`), IoT server (`iot-tpm`, REST `:5000` / MQTT `:8883`), Twingate Connector (`ztna/`) |
-| **PPGIA95** | Testing / validation | Security testing (`pentest/`) and an IoT client/server for validation (`iot-tpm`), reaching PPGIA96 via Twingate |
+| **Server B** | Production | Vault (`vault-tpm`, `:8200`), IoT server (`iot-tpm`, REST `:5000` / MQTT `:8883`), Twingate Connector (`ztna/`) |
+| **Server A** | Testing / validation | Security testing (`pentest/`) and an IoT client/server for validation (`iot-tpm`), reaching Server B via Twingate |
 
 ## 7. Prototype Modules
 
@@ -524,7 +524,7 @@ python server/server_mqtt/server_mqtt.py
 
 Layer 3 (Network Enforcement) of the article, deployed as a **Twingate Connector
 on-premises via Docker** (equivalent to *Deploy Connector → On-premises → Docker*
-in the Twingate Admin Console). The Connector runs on **PPGIA96** and publishes
+in the Twingate Admin Console). The Connector runs on **Server B** and publishes
 the Vault and the IoT server as Twingate Resources — no inbound ports are opened.
 
 ```bash

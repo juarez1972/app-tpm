@@ -1,9 +1,9 @@
 ###############################################################################
-# Environment: ppgia95 (validation / staging)
+# Environment: servera (validation / staging)
 #
 # Mirrors production but with a reduced device set and no critical tier, so the
 # SGX node is not provisioned. Useful for exercising the HMAC envelope and the
-# Vault/ZTNA wiring before promoting to ppgia96.
+# Vault/ZTNA wiring before promoting to serverb.
 ###############################################################################
 
 terraform {
@@ -50,7 +50,7 @@ module "compose" {
 
 module "ztna" {
   source              = "../../modules/ztna"
-  remote_network_name = "ppgia95"
+  remote_network_name = "servera"
 }
 
 module "sgx" {

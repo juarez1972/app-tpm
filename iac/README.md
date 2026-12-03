@@ -31,8 +31,8 @@ iac/
 │   ├── ztna/                # Twingate remote network, resources, access group
 │   └── sgx-node/            # SGX (Gramine) node for the Vault initializer
 └── envs/
-    ├── ppgia96/             # Production (includes a critical-tier device -> SGX)
-    └── ppgia95/             # Validation / staging (no critical tier -> no SGX)
+    ├── serverb/             # Production (includes a critical-tier device -> SGX)
+    └── servera/             # Validation / staging (no critical tier -> no SGX)
 ```
 
 ---
@@ -80,18 +80,18 @@ The SGX node is provisioned only when at least one `critical` device is present
 Set the backend credentials via environment variables (never in committed files):
 
 ```bash
-export VAULT_ADDR="https://vault.internal.ppgia96:8200"
+export VAULT_ADDR="https://vault.internal.serverb:8200"
 export VAULT_TOKEN="<app-policy-scoped-token>"      # NOT the root token
 export TWINGATE_API_TOKEN="<twingate-api-token>"
 export TWINGATE_NETWORK="<your-twingate-network>"
 
-cd iac/envs/ppgia96
+cd iac/envs/serverb
 terraform init
 terraform plan
 terraform apply
 ```
 
-Switch `ppgia96` for `ppgia95` to target the validation environment.
+Switch `serverb` for `servera` to target the validation environment.
 
 ---
 

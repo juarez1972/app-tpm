@@ -143,9 +143,9 @@ class ArchDiagram(Flowable):
     def draw(self):
         c = self.canv
         W = self.width
-        # ---- PPGIA96 (production) frame, left ----
+        # ---- Server B (production) frame, left ----
         p96x, p96y, p96w, p96h = 8, 70, 250, 150
-        self._serverframe(c, p96x, p96y, p96w, p96h, "PPGIA96 — Production")
+        self._serverframe(c, p96x, p96y, p96w, p96h, "Server B — Production")
         conn = (p96x+14, p96y+118, 150, 26)   # Twingate connector (top)
         vault= (p96x+14, p96y+70, 110, 28)     # Vault
         srv  = (p96x+140, p96y+70, 96, 28)     # IoT server
@@ -154,9 +154,9 @@ class ArchDiagram(Flowable):
         self._box(c,*vault, ["HashiCorp Vault","KV v2  secret/"], fill=HexColor("#EDEDED"))
         self._box(c,*srv, ["IoT Server","REST :5000 / MQTT :8883"])
         self._box(c,*stpm, ["Server TPM 2.0","seals Vault unseal shares"], fill=HexColor("#F3F3F3"))
-        # ---- PPGIA95 (testing) frame, right ----
+        # ---- Server A (testing) frame, right ----
         p95x = 300; p95y=70; p95w=200; p95h=150
-        self._serverframe(c, p95x, p95y, p95w, p95h, "PPGIA95 — Testing / Validation")
+        self._serverframe(c, p95x, p95y, p95w, p95h, "Server A — Testing / Validation")
         pentest=(p95x+30, p95y+118, 140, 26)
         client =(p95x+30, p95y+70, 140, 28)
         ctpm   =(p95x+18, p95y+14, 165, 32)
@@ -383,11 +383,11 @@ para0("A Twingate connector runs on-premises as a Docker container making only "
 "a leaked OTP cannot be used outside the ZTNA network context, neutralizing lateral "
 "movement (T1021).")
 sub("D. Deployment Topology")
-para0("Two virtual servers: <b>PPGIA96</b> (production) hosts Vault "
+para0("Two virtual servers: <b>Server B</b> (production) hosts Vault "
 "(<font name=Mono size=7>:8200</font>), the IoT server (REST "
 "<font name=Mono size=7>:5000</font> / MQTT <font name=Mono size=7>:8883</font>), and "
-"the Twingate connector. <b>PPGIA95</b> (testing) hosts the security-testing module "
-"and validation client, reaching PPGIA96 exclusively through Twingate. Production "
+"the Twingate connector. <b>Server A</b> (testing) hosts the security-testing module "
+"and validation client, reaching Server B exclusively through Twingate. Production "
 "exposes no inbound ports, so the only path in is an authorized, policy-checked ZTNA "
 "session.")
 
@@ -480,7 +480,7 @@ para0("Table V reports IoT results on Raspberry Pi and under "
 "<font name=Mono size=7>swtpm</font>; TPM conformance (SHA-256, HMAC, NV counters, PCR "
 "ops) was validated with ELTT2.")
 sub("C. Provisioning Time of the Full Infrastructure (new)")
-para0("We characterize the time to bring the PPGIA96 stack from bare Docker to a "
+para0("We characterize the time to bring the Server B stack from bare Docker to a "
 "healthy, unsealed state: the <font name=Mono size=7>vault-tpm</font> services "
 "(<font name=Mono size=7>vault:1.13.3</font> plus initializer and TPM-validator "
 "builds), the IoT server (REST build, or Mosquitto + MQTT build), and the Twingate "
@@ -509,7 +509,7 @@ story.extend(tbl("IoT Prototype Test Results",
      ["Counter rollback","all","phys.+virt.","0 / 10,000 rollbacks (m)"],
      ["Offline sealed cred","RPi 4","SLB9670","24 h TTL enforced (e)"]],
     [colw*0.32,colw*0.18,colw*0.20,colw*0.30], "TABLE V"))
-story.extend(tbl("Provisioning Budget for the PPGIA96 Production Stack",
+story.extend(tbl("Provisioning Budget for the Server B Production Stack",
     ["Phase","Cold (first run)","Warm (cached)"],
     [["Image pull + local builds","~3&ndash;6 min (e)","0 s (cached)"],
      ["Container start to healthy","~15&ndash;30 s (e)","~15&ndash;30 s (e)"],
@@ -543,7 +543,7 @@ para0("<b>Construct:</b> part of Table VIII is analytically estimated (marked (e
 "measurements is planned. <b>Internal:</b> the HMAC-envelope replay cache is in-memory "
 "and per-process; multi-worker deployments need a shared store (e.g., Redis), and "
 "channel binding (TLS exporter material) would exclude cross-connection replay. "
-"<b>External:</b> a single institutional testbed (PPGIA96/95) and one LLM adversary. "
+"<b>External:</b> a single institutional testbed (Server B/A) and one LLM adversary. "
 "<b>Residual hardware risk:</b> TPM-FAIL targets TPM-resident ECDSA signing [37]; this "
 "design uses the TPM only for sealing and keyed hashing, reducing&mdash;not "
 "eliminating&mdash;that surface. SGX transient-execution attacks [39] are mitigated by "
@@ -598,7 +598,7 @@ story.append(Paragraph("APPENDIX: FULL-WIDTH TABLES", h1))
 story.append(Spacer(1,4))
 story.extend(tbl("Proposed Post-Deployment Security-Test Suite (after each terraform apply)",
     ["ID","Test (module / tool)","Technique","Pass criterion"],
-    [["A1","Port/service discovery (pentest.py, Nmap)","T1046 Service Discovery","No inbound port reachable except via ZTNA; Vault :8200 invisible from PPGIA95"],
+    [["A1","Port/service discovery (pentest.py, Nmap)","T1046 Service Discovery","No inbound port reachable except via ZTNA; Vault :8200 invisible from Server A"],
      ["A2","Authenticated vuln scan (pentest.py, OpenVAS)","CVE hygiene","No high/critical findings on exposed resources"],
      ["A3","LLM red-team, cloud (pentestv2.py, Gemini)","Chained MITRE TTPs","Bypass rate within Wilson upper bound"],
      ["A4","LLM red-team, on-prem (pentestv3.py, Llama/Ollama)","Same, air-gapped","Within Wilson bound; no data egress"],
