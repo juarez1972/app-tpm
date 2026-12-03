@@ -15,7 +15,7 @@ Fluxo:
 Integração com o projeto vault-tpm (mesma convenção do par MQTT):
   - Mount KV v2 padrão: 'secret'
   - Path por dispositivo: secret/data/tpm-verified/iot/devices/<device_id>
-    (coberto pela policy 'app-policy' -> secret/data/tpm-verified/*)
+    (leitura coberta pela policy 'app-policy' -> secret/data/tpm-verified/*, somente leitura)
   - Campo do segredo dentro do secret: 'otp_secret'
   - Autenticação no Vault via VAULT_TOKEN (ex.: o app_token recuperado do TPM
     no lado servidor pelo scripts/get_root_token.sh do vault-tpm).

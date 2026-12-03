@@ -277,9 +277,35 @@ sys.exit(0 if ('app-policy' in p and 'root' not in p) else 1)" "${WORK_DIR}/look
     "${app_token}" POST auth/token/create '{"policies":["root"]}'
   ok "app_token não consegue escrever policies nem criar tokens (HTTP 403)."
 
+  # Separação de papéis: o app_token (verificador) é SOMENTE LEITURA em
+  # tpm-verified/*; quem escreve é o provisioner_token (enrollment).
+  local prov_token
+  prov_token="$(TOKEN_BASENAME=provisioner_token bash "${PROJECT_DIR}/scripts/get_root_token.sh" --quiet)"
+  [ -n "${prov_token}" ] && [ "${prov_token}" != "${app_token}" ] && [ "${prov_token}" != "${old_root}" ] \
+    || { fail "provisioner_token ausente ou igual a outro token"; exit 10; }
+  curl -s -H "X-Vault-Token: ${prov_token}" "${VAULT_ADDR}/v1/auth/token/lookup-self" \
+    > "${WORK_DIR}/lookup_prov.json"
+  python3 -c "
+import json, sys
+p = json.load(open(sys.argv[1]))['data']['policies']
+sys.exit(0 if ('provisioner-policy' in p and 'root' not in p) else 1)" "${WORK_DIR}/lookup_prov.json" \
+    || { fail "provisioner_token com policies inesperadas"; exit 10; }
+  rm -f "${WORK_DIR}/lookup_prov.json"
+  expect_code 200 "provisioner_token escreve em tpm-verified" \
+    "${prov_token}" POST secret/data/tpm-verified/b9-probe '{"data":{"k":"v"}}'
+  expect_code 200 "app_token lê em tpm-verified" \
+    "${app_token}" GET secret/data/tpm-verified/b9-probe
+  expect_code 403 "app_token não escreve em tpm-verified" \
+    "${app_token}" POST secret/data/tpm-verified/b9-probe '{"data":{"k":"tamper"}}'
+  expect_code 403 "app_token não apaga em tpm-verified" \
+    "${app_token}" DELETE secret/data/tpm-verified/b9-probe
+  expect_code 403 "app_token não acessa sys/policies" \
+    "${app_token}" GET sys/policies/acl/app-policy
+  ok "app_token é somente leitura; provisioner_token escreve (separação de papéis)."
+
   # Nenhum dos dois tokens aparece em texto claro em tpm-data.
   local t
-  for t in "${old_root}" "${app_token}"; do
+  for t in "${old_root}" "${app_token}" "${prov_token}"; do
     if grep -rqF -- "${t}" "${TPM_DATA_DIR}"; then
       fail "token encontrado em texto claro em tpm-data"; exit 10
     fi
@@ -293,6 +319,8 @@ sys.exit(0 if ('app-policy' in p and 'root' not in p) else 1)" "${WORK_DIR}/look
   assert_unsealed
   expect_code 200 "app_token deve continuar válido após o reboot" \
     "${app_token}" GET auth/token/lookup-self
+  expect_code 200 "provisioner_token deve continuar válido após o reboot" \
+    "${prov_token}" GET auth/token/lookup-self
   ok "após reboot: Vault destravado só com chaves do TPM e app_token ainda válido."
 }
 

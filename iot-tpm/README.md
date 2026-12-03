@@ -218,7 +218,7 @@ the same secret in the server's Vault** (`secret/data/tpm-verified/iot/devices/<
 ```bash
 cd iot-tpm/client-iot/client_rest_api/   # ou client_mqtt/
 DEVICE_ID=device-001 \
-  VAULT_ADDR=http://<server-ip>:8200 VAULT_TOKEN=<app_token> \
+  VAULT_ADDR=http://<server-ip>:8200 VAULT_TOKEN=<provisioner_token> \
   ./scripts/init_device.sh
 ```
 
@@ -253,7 +253,7 @@ TPM_SRK_HANDLE=0x81010001
 
 # Server (REST and MQTT) — primary source of secrets
 VAULT_ADDR=http://192.168.1.100:8200
-VAULT_TOKEN=<app_token>      # 'app-policy' policy from the vault-tpm project
+VAULT_TOKEN=<app_token>      # 'app-policy' (read-only) from the vault-tpm project
 VAULT_DEVICE_BASE=tpm-verified/iot/devices
 
 # Endpoints
@@ -337,7 +337,7 @@ docker compose up --build
 > ```bash
 > cd iot-tpm/client-iot/client_rest_api/
 > DEVICE_ID=device-001 \
->   VAULT_ADDR=http://<server-ip>:8200 VAULT_TOKEN=<app_token> \
+>   VAULT_ADDR=http://<server-ip>:8200 VAULT_TOKEN=<provisioner_token> \
 >   ./scripts/init_device.sh
 > ```
 >
@@ -380,7 +380,7 @@ docker compose --profile arm64 up --build
 > ```bash
 > cd iot-tpm/client-iot/client_mqtt/
 > DEVICE_ID=device-001 \
->   VAULT_ADDR=http://<server-ip>:8200 VAULT_TOKEN=<app_token> \
+>   VAULT_ADDR=http://<server-ip>:8200 VAULT_TOKEN=<provisioner_token> \
 >   ./scripts/init_device.sh
 > ```
 >
@@ -511,7 +511,7 @@ seed handled as follows:
    persistent SRK (`0x81010001`) as `tpm-data/<device_id>_otp.enc.pub/.priv`,
    and **written to the server's Vault** at
    `secret/data/tpm-verified/iot/devices/<device_id>` (field `otp_secret`,
-   covered by the `app-policy` from the `vault-tpm` project). The plaintext
+   covered by the `provisioner-policy` from the `vault-tpm` project; the verifier's `app-policy` can only read it). The plaintext
    secret never touches disk.
 2. **Client runtime**: `client_iot.py` (REST) / `client_mqtt.py` (MQTT) unseals
    the secret from the TPM into memory (`tpm2_load` + `tpm2_unseal`) and derives

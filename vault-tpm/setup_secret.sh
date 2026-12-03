@@ -14,8 +14,8 @@
 #   ./setup_secret.sh                                   # usa o token do TPM
 #   VAULT_TOKEN=hvs.xxxx ./setup_secret.sh              # ou um token já em mãos
 #
-# Por padrão, prefere o token de menor privilégio (app_token) se ele existir
-# no TPM; caso contrário, cai para o root token. Você pode forçar qual usar:
+# Por padrão, prefere o provisioner_token (único de menor privilégio que escreve),
+# depois o app_token (somente leitura: a escrita falhará com 403), senão o root token. Você pode forçar qual usar:
 #   TOKEN_BASENAME=root_token ./setup_secret.sh
 #
 # Variáveis de ambiente:
@@ -49,7 +49,10 @@ if [ -n "${VAULT_TOKEN:-}" ]; then
 else
   # Escolhe automaticamente o token de menor privilégio, se existir.
   if [ -z "${TOKEN_BASENAME:-}" ]; then
-    if [ -f "${TPM_DATA_DIR}/app_token.enc.pub" ]; then
+    # a escrita exige o provisioner_token (o app_token do verificador é somente leitura)
+    if [ -f "${TPM_DATA_DIR}/provisioner_token.enc.pub" ]; then
+      TOKEN_BASENAME="provisioner_token"
+    elif [ -f "${TPM_DATA_DIR}/app_token.enc.pub" ]; then
       TOKEN_BASENAME="app_token"
     else
       TOKEN_BASENAME="root_token"
