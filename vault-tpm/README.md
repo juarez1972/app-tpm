@@ -211,7 +211,8 @@ api_addr = "http://0.0.0.0:8200"
 This HCL file defines minimum-privilege Vault policies for services that need to read or write secrets. Apply them after Vault is initialized:
 
 ```bash
-vault policy write app-policy scripts/setup_vault_policies.hcl
+vault policy write app-policy scripts/setup_vault_policies.hcl   # read-only (verifier)
+vault policy write provisioner-policy scripts/provisioner_policy.hcl   # enrollment (write)
 ```
 
 Policies follow the principle of least privilege: each service receives only the capabilities (`read`, `list`, `create`, `update`, or `delete`) it strictly requires on the paths it accesses.
@@ -270,10 +271,10 @@ The root token has unlimited power and should **not** be used for day-to-day ope
 
 1. Recovers the root token from the TPM (via `get_root_token.sh`).
 2. Ensures the KV v2 engine is mounted at `secret/`.
-3. Writes the app ACL policy `app-policy` from [`scripts/setup_vault_policies.hcl`](scripts/setup_vault_policies.hcl).
-4. Creates a **child token** bound to that policy (renewable, TTL `APP_TOKEN_TTL`, default `768h`).
-5. **Validates** the new token (lookup-self + write/read under `secret/data/tpm-verified/*`).
-6. **Seals the new token into the TPM** as `app_token.enc` (no plaintext on disk).
+3. Writes two ACL policies: `app-policy` (**read-only** under `secret/data/tpm-verified/*`, for the verifier; [`scripts/setup_vault_policies.hcl`](scripts/setup_vault_policies.hcl)) and `provisioner-policy` (write access for device enrollment; [`scripts/provisioner_policy.hcl`](scripts/provisioner_policy.hcl)).
+4. Creates one **child token** per policy (renewable, TTL `APP_TOKEN_TTL` / `PROV_TOKEN_TTL`, default `768h`).
+5. **Validates** them: the provisioner token writes under `secret/data/tpm-verified/*`; the app token reads it and gets HTTP 403 on write and delete.
+6. **Seals both tokens into the TPM** as `app_token.enc` and `provisioner_token.enc` (no plaintext on disk).
 7. Only then **revokes the root token** (`revoke-self`) and confirms it stops working (lookup-self → HTTP 403).
 
 ```bash
@@ -287,11 +288,12 @@ export VAULT_ADDR="http://127.0.0.1:8201"
 ./scripts/revoke_root_token.sh
 ```
 
-After revocation, use the least-privilege token for daily work. Recover it from the TPM the same way as the root, pointing at the `app_token` blob:
+After revocation, use the least-privilege tokens: `app_token` for the verifier (read-only) and `provisioner_token` only for enrolling devices (`init_device.sh`, `setup_secret.sh`). Recover them from the TPM the same way as the root, pointing at the corresponding blob:
 
 ```bash
 export VAULT_TOKEN="$(TOKEN_BASENAME=app_token ./scripts/get_root_token.sh --quiet)"
 vault token lookup      # policies: [app-policy default]
+# for enrollment: TOKEN_BASENAME=provisioner_token ./scripts/get_root_token.sh --quiet
 ```
 
 **Important:**
@@ -403,8 +405,8 @@ Vault server configuration file: defines the storage backend, TCP listener, and 
 | Script | Purpose |
 |---|---|
 | `scripts/get_root_token.sh` | Recovers a TPM-sealed token (root by default, or any via `TOKEN_BASENAME`) and prints it to **stdout only** — nothing written to disk or logs. See [5.4](#54-recovering-the-initial-root-token). |
-| `scripts/revoke_root_token.sh` | Creates a least-privilege token (policy `app-policy`), validates it, seals it in the TPM (`app_token`), then revokes the root token. Supports `--dry-run`. See [5.5](#55-revoking-the-initial-root-token-least-privilege-hardening). |
-| `setup_secret.sh` | Smoke-test: authenticates with the TPM-recovered token (prefers `app_token`, else root), then writes and reads back an example secret. No plaintext token on disk. |
+| `scripts/revoke_root_token.sh` | Creates two least-privilege tokens (`app-policy`, read-only for the verifier; `provisioner-policy`, for device enrollment), validates them, seals them in the TPM (`app_token`, `provisioner_token`), then revokes the root token. Supports `--dry-run`. See [5.5](#55-revoking-the-initial-root-token-least-privilege-hardening). |
+| `setup_secret.sh` | Smoke-test: authenticates with the TPM-recovered token (prefers `provisioner_token`, then `app_token`, else root; `app_token` is read-only), then writes and reads back an example secret. No plaintext token on disk. |
 | `validate_system.sh` | Full system validation; authenticates with the TPM-recovered token (no hardcoded token). |
 | `system_status.sh` | Queries and prints the health of all three containers, the TPM device, and Vault. |
 | `test_tpm_integration.sh` | End-to-end integration tests against the running stack — **requires a physical TPM (`/dev/tpmrm0`) and is not run in CI** (see [CI section](#tpm-integration-test-citest_tpm_integration_swtpmsh)). |

@@ -18,7 +18,7 @@
 # Uso:
 #   DEVICE_ID=device-001 ./scripts/init_device.sh
 #   DEVICE_ID=device-001 VAULT_ADDR=http://192.168.56.106:8200 \
-#     VAULT_TOKEN=<app_token> ./scripts/init_device.sh
+#     VAULT_TOKEN=<provisioner_token> ./scripts/init_device.sh
 #
 # Variáveis de ambiente:
 #   DEVICE_ID          (default: device-001)   ID lógico do dispositivo
@@ -30,7 +30,7 @@
 #   OTP_SECRET         (opcional)               reutiliza um segredo já existente
 #   REGISTER_IN_VAULT  (default: auto)          auto|yes|no — registrar no Vault
 #   VAULT_ADDR         (default: http://127.0.0.1:8200)
-#   VAULT_TOKEN        (necessário p/ registrar no Vault; ex.: app_token do TPM)
+#   VAULT_TOKEN        (necessário p/ registrar no Vault; ex.: provisioner_token do TPM; o app_token é somente leitura)
 #   VAULT_KV_MOUNT     (default: secret)
 #   VAULT_DEVICE_BASE  (default: tpm-verified/iot/devices)
 #   VAULT_SECRET_FIELD (default: otp_secret)

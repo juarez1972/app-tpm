@@ -8,10 +8,12 @@
 #
 #   1. Recupera o root token do TPM (scripts/get_root_token.sh) — nunca em disco.
 #   2. Garante que o KV v2 está montado em `secret/`.
-#   3. Escreve/atualiza a policy de app (scripts/setup_vault_policies.hcl -> "app-policy").
-#   4. Cria um token FILHO com essa policy (renovável, TTL configurável).
-#   5. VALIDA o token novo (lookup-self + escrita/leitura no path permitido).
-#   6. Sela o novo token no TPM (app_token.enc/.pub/.priv) — sem texto claro.
+#   3. Escreve duas policies: "app-policy" (SOMENTE LEITURA em tpm-verified/*, token do
+#      verificador; scripts/setup_vault_policies.hcl) e "provisioner-policy" (escrita, usada
+#      no enrollment de dispositivos; scripts/provisioner_policy.hcl).
+#   4. Cria um token FILHO para cada policy (renovável, TTL configurável).
+#   5. VALIDA os tokens (provisioner escreve; app-token lê e recebe 403 ao escrever/apagar).
+#   6. Sela os tokens no TPM (app_token.enc, provisioner_token.enc) — sem texto claro.
 #   7. Só então REVOGA o root token (revoke-self).
 #   8. Confirma que o root deixou de funcionar (lookup-self com o root -> 403).
 #
@@ -38,6 +40,7 @@
 #   TPM_SRK_HANDLE   (default: 0x81010001)
 #   APP_POLICY_NAME  (default: app-policy)
 #   APP_POLICY_FILE  (default: scripts/setup_vault_policies.hcl)
+#   PROV_POLICY_NAME / PROV_POLICY_FILE / PROV_TOKEN_TTL  (provisioner-policy; scripts/provisioner_policy.hcl; 768h)
 #   APP_TOKEN_TTL    (default: 768h)   # TTL do token de menor privilégio
 #   KV_MOUNT         (default: secret) # ponto de montagem KV v2
 
@@ -54,6 +57,9 @@ PCR_POLICY="${TPM_PCR_POLICY-sha256:0,7}"   # vazio = sem política PCR
 APP_POLICY_NAME="${APP_POLICY_NAME:-app-policy}"
 APP_POLICY_FILE="${APP_POLICY_FILE:-${PROJECT_DIR}/scripts/setup_vault_policies.hcl}"
 APP_TOKEN_TTL="${APP_TOKEN_TTL:-768h}"
+PROV_POLICY_NAME="${PROV_POLICY_NAME:-provisioner-policy}"
+PROV_POLICY_FILE="${PROV_POLICY_FILE:-${PROJECT_DIR}/scripts/provisioner_policy.hcl}"
+PROV_TOKEN_TTL="${PROV_TOKEN_TTL:-768h}"
 KV_MOUNT="${KV_MOUNT:-secret}"
 
 DRY_RUN=0
@@ -132,81 +138,109 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# 3. Escreve a policy de menor privilégio
+# 3. Escreve as policies de menor privilégio (separação de papéis)
+#    - app-policy         : SOMENTE LEITURA em secret/data/tpm-verified/*
+#                           (token do verificador; hvac read_secret_version)
+#    - provisioner-policy : escrita em tpm-verified/* (enrollment de dispositivos, P1)
 # ---------------------------------------------------------------------------
-[ -f "${APP_POLICY_FILE}" ] || { err "policy não encontrada: ${APP_POLICY_FILE}"; exit 6; }
-info "aplicando policy '${APP_POLICY_NAME}' a partir de ${APP_POLICY_FILE}…"
-POLICY_JSON="$(python3 -c "import json,sys;print(json.dumps({'policy':open(sys.argv[1]).read()}))" "${APP_POLICY_FILE}")"
-api PUT "sys/policies/acl/${APP_POLICY_NAME}" "${POLICY_JSON}" >/dev/null; code
-[ "${API_CODE}" = "200" ] || [ "${API_CODE}" = "204" ] \
-  || { err "falha ao escrever a policy (HTTP ${API_CODE})."; exit 6; }
-ok "policy '${APP_POLICY_NAME}' aplicada."
+put_policy() {  # put_policy NAME FILE
+  local name="$1" file="$2" pj
+  [ -f "${file}" ] || { err "policy não encontrada: ${file}"; exit 6; }
+  info "aplicando policy '${name}' a partir de ${file}…"
+  pj="$(python3 -c "import json,sys;print(json.dumps({'policy':open(sys.argv[1]).read()}))" "${file}")"
+  api PUT "sys/policies/acl/${name}" "${pj}" >/dev/null; code
+  [ "${API_CODE}" = "200" ] || [ "${API_CODE}" = "204" ] \
+    || { err "falha ao escrever a policy '${name}' (HTTP ${API_CODE})."; exit 6; }
+  ok "policy '${name}' aplicada."
+}
+put_policy "${APP_POLICY_NAME}" "${APP_POLICY_FILE}"
+put_policy "${PROV_POLICY_NAME}" "${PROV_POLICY_FILE}"
 
 # ---------------------------------------------------------------------------
-# 4. Cria o token filho de menor privilégio
+# 4. Cria os tokens filhos de menor privilégio
 # ---------------------------------------------------------------------------
-info "criando token de menor privilégio (policy=${APP_POLICY_NAME}, ttl=${APP_TOKEN_TTL})…"
-CREATE_BODY="$(python3 -c "import json;print(json.dumps({'policies':['${APP_POLICY_NAME}'],'ttl':'${APP_TOKEN_TTL}','renewable':True,'display_name':'app-least-privilege','no_parent':True}))")"
-created="$(api POST auth/token/create "${CREATE_BODY}")"; code
-[ "${API_CODE}" = "200" ] || { err "falha ao criar token (HTTP ${API_CODE}): ${created}"; exit 7; }
-APP_TOKEN="$(echo "${created}" | json_get "['auth']['client_token']")"
-[ -n "${APP_TOKEN}" ] && [ "${APP_TOKEN}" != "None" ] || { err "token criado veio vazio."; exit 7; }
-ok "token de menor privilégio criado."
+NEW_TOKEN=""
+create_token() {  # create_token POLICY TTL DISPLAY_NAME -> NEW_TOKEN
+  local body created
+  body="$(python3 -c "import json,sys;print(json.dumps({'policies':[sys.argv[1]],'ttl':sys.argv[2],'renewable':True,'display_name':sys.argv[3],'no_parent':True}))" "$1" "$2" "$3")"
+  created="$(api POST auth/token/create "${body}")"; code
+  [ "${API_CODE}" = "200" ] || { err "falha ao criar token '$1' (HTTP ${API_CODE}): ${created}"; exit 7; }
+  NEW_TOKEN="$(echo "${created}" | json_get "['auth']['client_token']")"
+  [ -n "${NEW_TOKEN}" ] && [ "${NEW_TOKEN}" != "None" ] || { err "token '$1' veio vazio."; exit 7; }
+}
+info "criando tokens de menor privilégio (${APP_POLICY_NAME}: ${APP_TOKEN_TTL}; ${PROV_POLICY_NAME}: ${PROV_TOKEN_TTL})…"
+create_token "${APP_POLICY_NAME}" "${APP_TOKEN_TTL}" "app-least-privilege"; APP_TOKEN="${NEW_TOKEN}"
+create_token "${PROV_POLICY_NAME}" "${PROV_TOKEN_TTL}" "provisioner"; PROV_TOKEN="${NEW_TOKEN}"
+ok "tokens de menor privilégio criados."
 
 # ---------------------------------------------------------------------------
-# 5. VALIDA o token novo (lookup + escrita/leitura no path permitido)
+# 5. VALIDA os tokens novos antes de qualquer revogação
 # ---------------------------------------------------------------------------
-info "validando o token de menor privilégio…"
+info "validando os tokens de menor privilégio…"
 SAVED_ROOT="${VAULT_TOKEN}"
-export VAULT_TOKEN="${APP_TOKEN}"
 
-out="$(api GET auth/token/lookup-self)"; code
-[ "${API_CODE}" = "200" ] || { err "app-token não autentica (HTTP ${API_CODE})."; exit 8; }
-pols="$(echo "${out}" | json_get "['data']['policies']")"
-echo "${pols}" | grep -q "${APP_POLICY_NAME}" || { err "app-token sem a policy esperada: ${pols}"; exit 8; }
-ok "app-token autentica; policies=${pols}."
+check_token() {  # check_token TOKEN POLICY
+  export VAULT_TOKEN="$1"
+  local out pols
+  out="$(api GET auth/token/lookup-self)"; code
+  [ "${API_CODE}" = "200" ] || { err "token '$2' não autentica (HTTP ${API_CODE})."; exit 8; }
+  pols="$(echo "${out}" | json_get "['data']['policies']")"
+  echo "${pols}" | grep -q "$2" || { err "token sem a policy esperada '$2': ${pols}"; exit 8; }
+  echo "${pols}" | grep -q "root" && { err "token '$2' carrega a policy root: ${pols}"; exit 8; }
+  ok "token '$2' autentica; policies=${pols}."
+}
+check_token "${APP_TOKEN}" "${APP_POLICY_NAME}"
+check_token "${PROV_TOKEN}" "${PROV_POLICY_NAME}"
 
-# escrita + leitura num path coberto pela policy (secret/data/tpm-verified/*)
 TEST_PATH="${KV_MOUNT}/data/tpm-verified/ci-check"
+# provisionador ESCREVE; verificador só LÊ e não consegue escrever nem apagar
+export VAULT_TOKEN="${PROV_TOKEN}"
 api POST "${TEST_PATH}" '{"data":{"canary":"ok"}}' >/dev/null; code
-if [ "${API_CODE}" = "200" ] || [ "${API_CODE}" = "204" ]; then
-  read_out="$(api GET "${TEST_PATH}")"; code
-  if [ "${API_CODE}" = "200" ] && echo "${read_out}" | grep -q '"canary"'; then
-    ok "app-token consegue escrever e ler em ${TEST_PATH}."
-  else
-    err "app-token não conseguiu ler de volta (HTTP ${API_CODE})."; exit 8
-  fi
-else
-  err "app-token não conseguiu escrever em ${TEST_PATH} (HTTP ${API_CODE})."; exit 8
-fi
+{ [ "${API_CODE}" = "200" ] || [ "${API_CODE}" = "204" ]; } \
+  || { err "provisioner não conseguiu escrever em ${TEST_PATH} (HTTP ${API_CODE})."; exit 8; }
+ok "provisioner escreve em ${TEST_PATH}."
+
+export VAULT_TOKEN="${APP_TOKEN}"
+read_out="$(api GET "${TEST_PATH}")"; code
+{ [ "${API_CODE}" = "200" ] && echo "${read_out}" | grep -q '"canary"'; } \
+  || { err "app-token não conseguiu ler ${TEST_PATH} (HTTP ${API_CODE})."; exit 8; }
+ok "app-token lê ${TEST_PATH}."
+api POST "${TEST_PATH}" '{"data":{"canary":"tamper"}}' >/dev/null; code
+[ "${API_CODE}" = "403" ] || { err "app-token NÃO deveria escrever (HTTP ${API_CODE})."; exit 8; }
+api DELETE "${TEST_PATH}" >/dev/null; code
+[ "${API_CODE}" = "403" ] || { err "app-token NÃO deveria apagar (HTTP ${API_CODE})."; exit 8; }
+ok "app-token é somente leitura (escrita e exclusão -> HTTP 403)."
 
 export VAULT_TOKEN="${SAVED_ROOT}"
 
 # ---------------------------------------------------------------------------
-# 6. Sela o novo token no TPM (sem texto claro)
+# 6. Sela os novos tokens no TPM (sem texto claro)
 # ---------------------------------------------------------------------------
-info "selando o app-token no TPM (app_token.enc)…"
-APP_ENC="${TPM_DATA_DIR}/app_token.enc"
-POLICY_ARGS=()
-if [ -n "${PCR_POLICY}" ]; then
-  POLICY_FILE="$(mktemp)"
-  tpm2_createpolicy --policy-pcr -l "${PCR_POLICY}" -L "${POLICY_FILE}" -Q --tcti "${TCTI}"
-  POLICY_ARGS=(-L "${POLICY_FILE}")
-fi
-seal_ok=0
-# token via stdin: nunca é gravado em disco em texto claro
-if printf '%s' "${APP_TOKEN}" | tpm2_create -C "${SRK_HANDLE}" "${POLICY_ARGS[@]}" \
-     -u "${APP_ENC}.pub" -r "${APP_ENC}.priv" -i - -Q --tcti "${TCTI}" 2>/dev/null; then
-  printf 'TPM_SEALED_v2\n' > "${APP_ENC}"
-  seal_ok=1
-fi
-[ -n "${POLICY_FILE:-}" ] && rm -f "${POLICY_FILE}"
-tpm2_flushcontext -t --tcti "${TCTI}" >/dev/null 2>&1 || true
-if [ "${seal_ok}" -eq 1 ]; then
-  ok "app-token selado no TPM -> ${APP_ENC} (recupere com get_root_token.sh apontando p/ este base)."
+seal_token() {  # seal_token BASENAME TOKEN
+  local enc="${TPM_DATA_DIR}/$1.enc" pfile="" okflag=1
+  local pargs=()
+  if [ -n "${PCR_POLICY}" ]; then
+    pfile="$(mktemp)"
+    tpm2_createpolicy --policy-pcr -l "${PCR_POLICY}" -L "${pfile}" -Q --tcti "${TCTI}" || okflag=0
+    pargs=(-L "${pfile}")
+  fi
+  # token via stdin: nunca é gravado em disco em texto claro
+  if [ "${okflag}" -eq 1 ] && printf '%s' "$2" | tpm2_create -C "${SRK_HANDLE}" "${pargs[@]}" \
+       -u "${enc}.pub" -r "${enc}.priv" -i - -Q --tcti "${TCTI}" 2>/dev/null; then
+    printf 'TPM_SEALED_v2\n' > "${enc}"
+  else
+    okflag=0
+  fi
+  [ -n "${pfile}" ] && rm -f "${pfile}"
+  for f in -t -s -l; do tpm2_flushcontext "${f}" --tcti "${TCTI}" >/dev/null 2>&1 || true; done
+  [ "${okflag}" -eq 1 ]
+}
+info "selando os tokens no TPM (app_token.enc, provisioner_token.enc)…"
+if seal_token app_token "${APP_TOKEN}" && seal_token provisioner_token "${PROV_TOKEN}"; then
+  ok "tokens selados no TPM (recupere com get_root_token.sh, TOKEN_BASENAME=app_token | provisioner_token)."
 else
-  err "falha ao selar o app-token no TPM — ABORTANDO antes de revogar o root."
-  err "o token de menor privilégio existe no Vault, mas não foi persistido; nada foi revogado."
+  err "falha ao selar os tokens no TPM — ABORTANDO antes de revogar o root."
+  err "os tokens existem no Vault, mas não foram persistidos; nada foi revogado."
   exit 9
 fi
 
@@ -238,5 +272,5 @@ fi
 
 echo
 ok "Concluído: use o token de menor privilégio ('${APP_POLICY_NAME}') no lugar do root."
-info "o app-token está selado em ${APP_ENC} (protegido pelo TPM deste host)."
+info "app_token (verificador, somente leitura) e provisioner_token (enrollment) estão selados em ${TPM_DATA_DIR} (protegidos pelo TPM deste host)."
 warn "guarde as unseal keys/root apenas via TPM; para novo root use 'vault operator generate-root'."
