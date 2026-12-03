@@ -132,7 +132,7 @@ confidential computing, TOTP, LLM red-teaming.
   server/.style={rectangle,rounded corners=3pt,draw=black!55,thick,inner sep=6pt}
 ]
 
-% ===================== PPGIA96 (production) =====================
+% ===================== Server B (production) =====================
 % Layer 3 - ZTNA connector (top of production server)
 \node[ztna] (conn) {Twingate Connector\\\scriptsize (Docker, outbound only)};
 % Layer 2 - Vault
@@ -143,17 +143,17 @@ confidential computing, TOTP, LLM red-teaming.
 
 \begin{scope}[on background layer]
   \node[server,fit=(conn)(vault)(srv)(stpm),
-        label={[font=\footnotesize\bfseries]above:PPGIA96 --- Production}] (p96) {};
+        label={[font=\footnotesize\bfseries]above:Server B --- Production}] (p96) {};
 \end{scope}
 
-% ===================== PPGIA95 (testing) =====================
+% ===================== Server A (testing) =====================
 \node[box,right=34mm of srv] (client) {IoT Client\\\scriptsize unseals seed, sends TOTP};
 \node[hw,below=8mm of client] (ctpm) {Client TPM\,2.0\\\scriptsize seals TOTP seed (SRK 0x81010001)};
 \node[box,above=8mm of client] (pentest) {Pentest module\\\scriptsize pentest.py / v2 Gemini / v3 Ollama};
 
 \begin{scope}[on background layer]
   \node[server,fit=(client)(ctpm)(pentest),
-        label={[font=\footnotesize\bfseries]above:PPGIA95 --- Testing / Validation}] (p95) {};
+        label={[font=\footnotesize\bfseries]above:Server A --- Testing / Validation}] (p95) {};
 \end{scope}
 
 % ===================== IaC layer (bottom, spanning) =====================
@@ -443,12 +443,12 @@ context imposed by ZTNA, which neutralizes lateral movement (T1021).
 
 \subsection{Deployment Topology}
 The reference deployment uses two virtual servers.
-\textbf{PPGIA96} (production) hosts Vault (\ttcmd{:8200}), the IoT server
+\textbf{Server B} (production) hosts Vault (\ttcmd{:8200}), the IoT server
 (REST \ttcmd{:5000} / MQTT \ttcmd{:8883}), and the Twingate connector.
-\textbf{PPGIA95} (testing/validation) hosts the security-testing module and an
-IoT client/server used for validation, reaching PPGIA96 exclusively through
+\textbf{Server A} (testing/validation) hosts the security-testing module and an
+IoT client/server used for validation, reaching Server B exclusively through
 Twingate. Because production exposes no inbound ports, the only path into
-PPGIA96 is an authorized, policy-checked ZTNA session.
+Server B is an authorized, policy-checked ZTNA session.
 
 %%---------------------------------------------------------------------
 \section{Implementation}\label{sec:impl}
@@ -614,7 +614,7 @@ the observable pass criterion.
 \toprule
 \textbf{ID} & \textbf{Test (module / tool)} & \textbf{Technique exercised} & \textbf{Pass criterion} \\
 \midrule
-A1 & Port/service discovery (\ttcmd{pentest.py}, Nmap) against PPGIA96 & T1046 Network Service Discovery & No inbound port reachable except via ZTNA; Vault \ttcmd{:8200} invisible from PPGIA95 \\
+A1 & Port/service discovery (\ttcmd{pentest.py}, Nmap) against Server B & T1046 Network Service Discovery & No inbound port reachable except via ZTNA; Vault \ttcmd{:8200} invisible from Server A \\
 A2 & Authenticated vuln scan (\ttcmd{pentest.py}, OpenVAS/GVM) & Baseline CVE hygiene & No high/critical findings on exposed resources \\
 A3 & LLM red-team, cloud model (\ttcmd{pentestv2.py}, Gemini) & MITRE ATT\&CK chained TTPs & Bypass rate within Wilson upper bound (Sec.~\ref{sec:eval}) \\
 A4 & LLM red-team, on-prem model (\ttcmd{pentestv3.py}, Llama via Ollama) & Same, air-gapped evaluation & Bypass rate within Wilson upper bound; no data egress \\
@@ -717,7 +717,7 @@ Offline sealed cred & RPi 4 & SLB9670       & 24\,h TTL enforced (e) \\
 
 \subsection{Provisioning Time of the Full Infrastructure (new)}
 \label{sec:prov}
-We characterize the time to bring the PPGIA96 production stack from bare
+We characterize the time to bring the Server B production stack from bare
 Docker to a healthy, unsealed state. The stack comprises the \ttcmd{vault-tpm}
 services (\ttcmd{vault:1.13.3} image plus two local builds: initializer and
 TPM validator), the IoT server (one build for REST, or Mosquitto plus one build
@@ -728,7 +728,7 @@ the critical path and reduces the Vault RTO to sub-second, as corroborated by
 Table~\ref{tab:perf}.
 
 \begin{table}[!t]
-\caption{Provisioning Budget for the PPGIA96 Production Stack}
+\caption{Provisioning Budget for the Server B Production Stack}
 \label{tab:prov}
 \centering
 \footnotesize
@@ -830,7 +830,7 @@ multi-worker deployment requires a shared store (e.g., Redis), and binding the
 envelope to the transport channel (e.g., via TLS exporter material) would
 further exclude cross-connection replay.
 \textbf{External validity.} The evaluation ran on a single institutional
-testbed (PPGIA96/PPGIA95) with one LLM adversary; other stacks, workloads, and
+testbed (Server B/Server A) with one LLM adversary; other stacks, workloads, and
 adversary models may behave differently.
 \textbf{Residual hardware risk.} TPM-FAIL-style timing attacks target
 TPM-resident ECDSA signing \cite{moghimi2020tpmfail}; our design uses the TPM

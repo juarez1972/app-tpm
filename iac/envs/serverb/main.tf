@@ -1,5 +1,5 @@
 ###############################################################################
-# Environment: ppgia96 (production)
+# Environment: serverb (production)
 #
 # Wires every module together for the production network. The `devices` map
 # assigns a sensitivity tier per device; the tier drives the hardware protection
@@ -64,7 +64,7 @@ module "compose" {
 
 module "ztna" {
   source              = "../../modules/ztna"
-  remote_network_name = "ppgia96"
+  remote_network_name = "serverb"
 }
 
 module "sgx" {

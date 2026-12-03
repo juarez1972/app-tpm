@@ -408,7 +408,7 @@ sends an HMAC envelope $\langle n, \tau, M \rangle$ of the current TOTP
 code is never transmitted---and the server reads the matching seed from
 Vault to verify it. \textbf{The IoT server ports (\texttt{:5000} REST,
 \texttt{:8883} MQTT) are internal and reachable only through the ZTNA
-resource path; the pentest module (PPGIA95) operates out of band as a
+resource path; the pentest module (Server A) operates out of band as a
 post-deployment regression harness (Section~\ref{sec:tests}) and is not
 part of the authentication data path.} Everything is provisioned by IaC,
 which also selects the protection tier (Table~\ref{tab:tiers}). This
@@ -506,7 +506,7 @@ Docker container~\cite{twingate2024docker}. However, the architectural
 advantage lies in the \emph{methodology} rather than the tool: the IBNP
 is defined as an outbound-only access broker, transposable to equivalent
 controls such as Cloudflare Access, Pomerium or NetBird. By deploying an
-outbound-only connector on the production server (PPGIA96), we eliminate
+outbound-only connector on the production server (Server B), we eliminate
 the requirement for exposed inbound firewall rules or public IP
 mappings.
 
@@ -536,11 +536,11 @@ and alternative SGX/TDX tiers, HashiCorp Vault, and Twingate.}
 
 \subsection{Deployment Topology}
 The reference deployment uses two virtual servers with distinct
-operational roles. PPGIA96 hosts the production components: HashiCorp
+operational roles. Server B hosts the production components: HashiCorp
 Vault (internally on \texttt{:8200}), the IoT verification service (REST
 on \texttt{:5000} or MQTT/TLS on \texttt{:8883}), and the on-premises
-Twingate connector. PPGIA95 hosts the security-testing module and the IoT
-validation components, reaching PPGIA96 only through Twingate.
+Twingate connector. Server A hosts the security-testing module and the IoT
+validation components, reaching Server B only through Twingate.
 
 This separation of concerns is fundamental to the methodology: the TPM
 enforces hardware integrity (Layer~1), Vault manages the credential
@@ -760,7 +760,7 @@ introduced by this revision.
 \textbf{Security objective / ATT\&CK context} & \textbf{Pass criterion}
 & \textbf{Status} \\
 \midrule
-A1 & Port/service discovery vs.\ PPGIA96 (Nmap) & Direct service
+A1 & Port/service discovery vs.\ Server B (Nmap) & Direct service
 exposure; T1046/T1021 & No inbound application port reachable;
 ZTNA-only access & prototype \\
 A2 & Authenticated vulnerability scan (OpenVAS/GVM) & Baseline hygiene &
@@ -974,7 +974,7 @@ be promoted to measurement under test D2 in a Raft-clustered deployment
 
 \begin{table}[!t]
 \centering
-\caption{Provisioning Budget for the PPGIA96 Production Stack}
+\caption{Provisioning Budget for the Server B Production Stack}
 \label{tab:prov}
 \footnotesize
 \begin{tabularx}{\columnwidth}{@{}Xll@{}}
@@ -1216,7 +1216,7 @@ per-process structure; a multi-worker deployment requires a shared store
 via TLS exporter material) would further exclude cross-connection replay
 (test~D7).
 \emph{External validity.} The evaluation ran on a single institutional
-testbed (PPGIA96/PPGIA95) with one LLM adversary. Furthermore, the
+testbed (Server B/Server A) with one LLM adversary. Furthermore, the
 architecture assumes the ZTNA cloud controller (e.g., Twingate) is a
 trusted entity; in strictly air-gapped or zero-trust deployments
 unwilling to accept SaaS risk, a self-hosted alternative (e.g., NetBird,

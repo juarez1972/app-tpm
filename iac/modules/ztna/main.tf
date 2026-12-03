@@ -13,19 +13,19 @@
 
 variable "remote_network_name" {
   type    = string
-  default = "ppgia96"
+  default = "serverb"
 }
 
 variable "vault_address" {
   description = "Internal address of the Vault service reachable by the connector."
   type        = string
-  default     = "vault.internal.ppgia96"
+  default     = "vault.internal.serverb"
 }
 
 variable "iot_server_address" {
   description = "Internal address of the IoT auth server reachable by the connector."
   type        = string
-  default     = "iot-server.internal.ppgia96"
+  default     = "iot-server.internal.serverb"
 }
 
 variable "access_group_name" {
