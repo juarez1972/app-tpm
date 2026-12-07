@@ -33,7 +33,7 @@
         Fellipe~M.~Veiga,
         Altair~O.~Santin,~\IEEEmembership{Senior~Member,~IEEE,}
         and~Eduardo~K.~Viegas,~\IEEEmembership{Member,~IEEE}%
-\thanks{J. de Oliveira, J. S. Langaro, F. M. Veiga, A. O. Santin, and E. K. Viegas are with the Graduate Program in Computer Science (PPGIa), Pontif\'icia Universidade Cat\'olica do Paran\'a (PUCPR), Curitiba, PR 80215-901, Brazil (e-mail: juarez.oliveira@ppgia.pucpr.edu.br; juliano.langaro@ppgia.pucpr.edu.br; fellipe.veiga@ppgia.pucpr.edu.br; altair.santin@ppgia.pucpr.edu.br; eduardo.viegas@ppgia.pucpr.edu.br).}%
+\thanks{J. de Oliveira, J. S. Langaro, F. M. Veiga, A. O. Santin, and E. K. Viegas are with the Graduate Program in Computer Science (PPGIa), Pontif\'icia Universidade Cat\'olica do Paran\'a (PUCPR), Curitiba, PR 80215-901, Brazil (e-mail: juarez.oliveira@ppgia.pucpr.br; juliano.langaro@ppgia.pucpr.br; fellipe.veiga@ppgia.pucpr.br; altair.santin@ppgia.pucpr.br; eduardo.viegas@ppgia.pucpr.edu.br).}%
 }
  
 % The paper headers
@@ -54,23 +54,6 @@ Zero Trust Architecture, Non-Interactive Authentication, TPM 2.0, Intel SGX, Int
 \section{Introduction}
 \IEEEPARstart{M}{odern} cloud environments are provisioned by code \cite{rahman2021} and operated by unattended software agents, which Zero Trust treats as subjects that must be authenticated before every access, exactly like human users \cite{nist_zt}. Continuous Integration and Continuous Deployment (CI/CD) engines, Terraform \cite{terraform} runners, and unattended IoT nodes execute sensitive operations without human supervision. In these automated settings, multi-factor authentication (MFA) mechanisms requiring human interaction (e.g., SMS codes, mobile authenticator prompts, FIDO2 touch gestures) cannot be deployed. Consequently, automation workflows rely on non-interactive authentication (nIA) using static API keys, pre-shared certificates, or embedded tokens.
  
-\begin{figure*}[!t]
-  \centering
-  \includegraphics[width=\textwidth]{figs/logical_v3.pdf}
-  \caption{Logical architecture of ZeroTPM. The top row is the authentication
-  data path (R1--R5): the agent unseals $K$ from the client trust anchor, sends
-  $\langle id,n,\tau,M\rangle$ instead of the bare OTP through the
-  outbound-only connector, and the verifier checks freshness, the $\pm W$
-  window and the nonce before granting scoped access. The identity-based
-  perimeter controls reachability; the verifier independently validates the
-  envelope. Dotted arrows denote one-time provisioning (P1, P2) and boot-time
-  unseal (U1), in which the server trust anchor releases three of five unseal
-  shares to the initializer under a PCR-bound policy. In the released path,
-  $K$ resides in process memory after unseal on both hosts
-  (Section~\ref{sec:threat_model}). Dashed extensions are specified but not
-  evaluated and carry their test identifier (Table~\ref{tab:test_suite}).}
-  \label{fig:logical}
-\end{figure*}
 
 This reliance creates the \emph{Secret Zero} problem \cite{oliveira2024}: to authenticate against a centralized secret management service, such as HashiCorp Vault \cite{hashicorp_vault}, a workload must first possess an initial bootstrap credential. If this Secret Zero is stored in configuration files, environment variables, or persistent disk storage, any adversary gaining local root access can harvest it via OS Credential Dumping (MITRE ATT\&CK T1003) or Unsecured Credentials (T1552) \cite{mitre_attack}. Furthermore, conventional perimeter security frameworks expose service listening sockets to internal or external networks, enabling port scanning (T1046) and lateral movement (T1021).
  
@@ -85,7 +68,7 @@ Prior work by Oliveira et al. \cite{oliveira2024} established the feasibility of
     \item \textbf{Automated Unseal and Post-Quantum Roadmap:} We design TPM-assisted automated Vault unsealing with an estimated Recovery Time Objective (RTO) of $\sim 300$~ms (versus $\sim 3$~minutes for manual unsealing, observed empirically on a test server; the $300$~ms figure is an estimate, not a measurement) and detail a crypto-agile migration path to NIST post-quantum standards (FIPS 203 ML-KEM, FIPS 204 ML-DSA, FIPS 205 SLH-DSA, based on SPHINCS+ \cite{sphincs_plus}, and SP 800-208 LMS).
 \end{enumerate}
 
-Fig.~\ref{fig:logical} summarizes the logical architecture of ZeroTPM. The remainder of this paper is organized as follows. Section~\ref{sec:related_work} reviews background and related work. Section~\ref{sec:threat_model} defines the threat model and its STRIDE mapping. Section~\ref{sec:architecture} details the architecture and its operational flow, and Section~\ref{sec:implementation} the implementation of the authentication envelope. Section~\ref{sec:testing} presents the test suite and the defense tree, Section~\ref{sec:evaluation} the experimental evaluation, and Section~\ref{sec:resilience} automated unsealing and the post-quantum roadmap. Section~\ref{sec:discussion} discusses limitations, and Section~\ref{sec:conclusion} concludes the paper.
+The remainder of this paper is organized as follows. Section~\ref{sec:background} introduces the background, Section~\ref{sec:related_work} reviews related work, and Section~\ref{sec:problem} states the problem and the design goals. Section~\ref{sec:threat_model} defines the threat model and its STRIDE mapping. Section~\ref{sec:architecture} details the architecture (Fig.~\ref{fig:logical}) and its operational flow, and Section~\ref{sec:implementation} the implementation of the authentication envelope. Section~\ref{sec:testing} presents the test suite and the defense tree, Section~\ref{sec:evaluation} the experimental evaluation, and Section~\ref{sec:resilience} automated unsealing and the post-quantum roadmap. Section~\ref{sec:discussion} discusses limitations, and Section~\ref{sec:conclusion} concludes the paper.
 
 \begin{table*}[!t]
 \caption{Comparative Architectural Analysis Across Workload and Non-Interactive Authentication (nIA) Frameworks}
@@ -107,13 +90,28 @@ OAuth2 / OIDC Client Creds & None & No & No & Low & N/A & No \\
 \end{tabularx}
 \end{table*}
 
-\section{Background and Related Work}
-\label{sec:related_work}
- 
-\subsection{Zero Trust Architecture and Workload Identity}
-The Zero Trust security paradigm, codified in NIST SP 800-207 \cite{nist_zt}, NIST SP 1800-35 \cite{nist_1800_35}, CISA ZTMM \cite{cisa_ztmm}, NSA ZT \cite{nsa_zt}, DoD ZT \cite{dod_zt}, and Google BeyondCorp \cite{beyondcorp}, repudiates implicit perimeter trust in favor of continuous, identity-centric verification. Comprehensive surveys chart the maturation of the model and its open challenges \cite{syed2022ztasurvey,he2022ztasurvey,gambo2025ztaslr}, the difficulties of migrating legacy enterprises \cite{teerakanok2021}, and its instantiation in network-centric and IoT/6G-centric scenarios \cite{dhiman2024zerotrust,nahar2024zta6g}. While Zero Trust principles are mature for user-to-application access, extending them to unattended machine-to-machine workloads introduces unique challenges. Software-defined workload identity systems, such as SPIFFE/SPIRE \cite{spiffe_spire}, issue short-lived X.509 SPIFFE Verifiable Identity Documents (SVIDs) based on node and workload attestation, replacing long-lived static credentials in CI/CD pipelines \cite{avirneni2025spiffe} and agentic AI ecosystems \cite{pappu2025spiffeai}. However, SPIFFE node agents remain vulnerable to host OS memory scraping, lacking physical hardware isolation for master cryptographic keys on edge IoT nodes.
+\section{Background}
+\label{sec:background}
 
-\subsection{Secret Management and the Secret Zero Problem}
+\subsection{Zero Trust Architecture}
+The Zero Trust security paradigm, codified in NIST SP 800-207 \cite{nist_zt}, NIST SP 1800-35 \cite{nist_1800_35}, CISA ZTMM \cite{cisa_ztmm}, NSA ZT \cite{nsa_zt}, DoD ZT \cite{dod_zt}, and Google BeyondCorp \cite{beyondcorp}, repudiates implicit perimeter trust in favor of continuous, identity-centric verification. While Zero Trust principles are mature for user-to-application access, extending them to unattended machine-to-machine workloads introduces unique challenges, because such workloads must authenticate without a human in the loop.
+
+\subsection{Vault Sealing and the Secret Zero Problem}
+HashiCorp Vault protects its stored data with an encryption key kept in a keyring; a root key encrypts the keyring, and an unseal key encrypts the root key \cite{hashicorp_vault}. By default, the unseal key is split with Shamir's secret sharing \cite{shamir_secret}, and Vault reconstructs it only after a threshold of shares has been submitted. Until then, Vault is \emph{sealed}: it can read its physical storage but cannot decrypt it, and it answers only unseal and status requests \cite{hashicorp_vault}. Every restart therefore requires the shares to be supplied again, traditionally by human key custodians. Once unsealed, Vault releases secrets only to authenticated clients, so a workload must already hold a credential before it can retrieve any secret; this initial bootstrap credential is the \emph{Secret Zero} \cite{oliveira2024}.
+
+\subsection{TPM 2.0, Platform Measurements, and Confidential Computing}
+Trusted Platform Modules (TPM 2.0) provide standardized cryptographic primitives, platform integrity measurements via Platform Configuration Registers (PCRs), and non-volatile memory (NVRAM) with hardware-enforced access policies \cite{tpm2_spec}. A TPM can \emph{seal} data under such a policy, releasing it only when, for example, selected PCRs hold their expected values \cite{tpm2_spec}. Platform measurements reflect early boot states: PCR 0 measures the Core Root of Trust for Measurement (CRTM) and firmware/BIOS, while PCR 7 records the Secure Boot state and certificate databases (PK, KEK, db, dbx) \cite{tpm2_spec,tpm_pcr_spec}. Confidential computing architectures built on trusted execution environments (TEEs), such as Intel Software Guard Extensions (SGX) with Gramine LibOS (formerly Graphene-SGX) \cite{intel_sgx,gramine_libos} and Intel Trust Domain Extensions (TDX) \cite{intel_tdx,cheng2023}, extend hardware protection to runtime execution, encrypting memory pages against hypervisor and host-level compromise.
+
+\subsection{One-Time Passwords}
+HOTP and TOTP are standardized one-time-password constructions \cite{rfc4226_hotp,rfc6238_totp} built on HMAC \cite{hmac_sha256}: HOTP derives a code from a shared key and a counter, and TOTP replaces the counter with the current time step. Because both ends hold the same key, an OTP proves possession of that key but does not protect the key where it is stored.
+
+\section{Related Work}
+\label{sec:related_work}
+
+\subsection{Zero Trust Surveys and Workload Identity}
+Comprehensive surveys chart the maturation of the model and its open challenges \cite{syed2022ztasurvey,he2022ztasurvey,gambo2025ztaslr}, the difficulties of migrating legacy enterprises \cite{teerakanok2021}, and its instantiation in network-centric and IoT/6G-centric scenarios \cite{dhiman2024zerotrust,nahar2024zta6g}. For unattended workloads, software-defined workload identity systems, such as SPIFFE/SPIRE \cite{spiffe_spire}, issue short-lived X.509 SPIFFE Verifiable Identity Documents (SVIDs) based on node and workload attestation, replacing long-lived static credentials in CI/CD pipelines \cite{avirneni2025spiffe} and agentic AI ecosystems \cite{pappu2025spiffeai}. However, SPIFFE node agents remain vulnerable to host OS memory scraping, lacking physical hardware isolation for master cryptographic keys on edge IoT nodes.
+
+\subsection{Secret Leakage and Secret Management}
 Empirical studies quantify how often static credentials leak from software artifacts: Meli et al. found secrets leaking from over 100,000 public GitHub repositories, with thousands of new leaks every day \cite{meli2019git}; automated detectors confirm the prevalence of plaintext passwords in public repositories \cite{feng2022password}, and curated corpora such as SecretBench \cite{basak2023secretbench} enable systematic study of the phenomenon. Practitioner-focused work catalogs secret-management practices and their pitfalls in software artifacts and IaC \cite{basak2022,rahman2021}, dynamic secret injection has been proposed for cloud microservices \cite{patel2025}, and zero-trust CI/CD frameworks address the multi-tenant pipeline setting \cite{anuganti2025}. These findings motivate removing static bootstrap credentials altogether, which is the Secret Zero problem \cite{oliveira2024}. Federated workload identity, discussed above, is one complementary approach; our work investigates another, in which device authentication material and Vault unseal material are bound to TPM-backed protection.
  
 \begin{table*}[!t]
@@ -145,8 +143,8 @@ Empirical studies quantify how often static credentials leak from software artif
 \end{tabularx}
 \end{table*}
 
-\subsection{Hardware Roots of Trust and Confidential Computing}
-Trusted Platform Modules (TPM 2.0) provide standardized cryptographic primitives, platform integrity measurements via Platform Configuration Registers (PCRs), and non-volatile memory (NVRAM) with hardware-enforced access policies \cite{tpm2_spec}. TPM-based roots of trust have been used to establish trust domains in IoT deployments \cite{faisal2020tpmiot,furtak2019securedomain}. Platform measurements reflect early boot states: PCR 0 measures the Core Root of Trust for Measurement (CRTM) and firmware/BIOS, while PCR 7 records the Secure Boot state and certificate databases (PK, KEK, db, dbx) \cite{tpm2_spec,tpm_pcr_spec}. Confidential computing architectures built on trusted execution environments (TEEs), such as Intel Software Guard Extensions (SGX) with Gramine LibOS (formerly Graphene-SGX) \cite{intel_sgx,gramine_libos} and Intel Trust Domain Extensions (TDX) \cite{intel_tdx,cheng2023}, extend hardware protection to runtime execution, encrypting memory pages against hypervisor and host-level compromise. TDX can be combined with systems such as Gramine-TDX \cite{kuvaiskii2024gramine}, and the performance characteristics of SGX-, SEV-, and TDX-based approaches have been evaluated independently \cite{coppolino2025}.
+\subsection{Hardware Roots of Trust and Remote Attestation}
+TPM-based roots of trust have been used to establish trust domains in IoT deployments \cite{faisal2020tpmiot,furtak2019securedomain}. On the confidential-computing side, TDX can be combined with systems such as Gramine-TDX \cite{kuvaiskii2024gramine}, and the performance characteristics of SGX-, SEV-, and TDX-based approaches have been evaluated independently \cite{coppolino2025}.
 
 The IETF RATS architecture \cite{ietf_rats} provides a general model for remote attestation. Related systems address heterogeneous cloud and edge platforms \cite{ott2023universal}, TEE attestation mechanisms \cite{menetrey2022attestation}, ephemeral vTPMs for confidential virtual machines \cite{narayanan2023vtpm}, and continuous TPM-based integrity attestation with Keylime \cite{ruffin2025keylime}. Recent work extends these mechanisms to Kubernetes workers \cite{thijsman2024attestedk8s}, 5G network functions \cite{emran2025vnf}, and post-quantum IoT environments \cite{eckel2025pqattest}. Integrating continuous, standards-based remote attestation into ZeroTPM remains future work.
  
@@ -155,16 +153,33 @@ The IETF RATS architecture \cite{ietf_rats} provides a general model for remote 
 Hardware trust anchors do not eliminate hardware and microarchitectural risks. TPM-FAIL demonstrated remote timing attacks capable of recovering ECDSA private keys from certified TPM implementations \cite{tpm_fail}. Cold-boot attacks can recover cryptographic material from residual DRAM \cite{cold_boot}, which is relevant whenever protected material is released into process memory. Transient-execution attacks such as Foreshadow have also extracted secrets from SGX enclaves \cite{foreshadow}. These physical, timing, and microarchitectural vectors are outside the software-adversary model defined in Section~\ref{sec:threat_model}, and the current evaluation does not establish resistance to them. In particular, the use of TPM sealing and keyed-hash operations rather than TPM-resident ECDSA signing should not be interpreted as proof of immunity to side-channel attacks. Section~\ref{sec:discussion} discusses these residual risks.
 
 \subsection{OTP-Based Authentication and IoT Transport Security}
-HOTP and TOTP are standardized one-time-password constructions \cite{rfc4226_hotp,rfc6238_totp} built on HMAC \cite{hmac_sha256}. Our earlier work adapted these mechanisms to non-interactive Vault authentication \cite{oliveira2024}. On the transport side, Tagliaro et al. analyzed the security of real-world backends using IoT-focused protocols \cite{tagliaro2024backends}. Their analysis motivates protecting authentication material above the transport layer when TLS may terminate before the final application endpoint. In our design, the client transmits an HMAC-based authentication envelope rather than the bare TOTP code (Section~\ref{sec:implementation}). Related work has also explored stateful MQTT authentication combined with LLM-based intrusion detection \cite{jamil2026mqtt}.
+Our earlier work adapted HOTP and TOTP to non-interactive Vault authentication \cite{oliveira2024}. On the transport side, Tagliaro et al. analyzed the security of real-world backends using IoT-focused protocols \cite{tagliaro2024backends}. Their analysis motivates protecting authentication material above the transport layer when TLS may terminate before the final application endpoint. In our design, the client transmits an HMAC-based authentication envelope rather than the bare TOTP code (Section~\ref{sec:implementation}). Related work has also explored stateful MQTT authentication combined with LLM-based intrusion detection \cite{jamil2026mqtt}.
 
 \subsection{LLM-Assisted Offensive Security}
 Recent work has investigated the use of LLMs in penetration-testing workflows, including PentestGPT \cite{llm_redteaming_2024}, feasibility studies \cite{happe2023}, and AutoAttacker \cite{autoattacker}. Other studies address autonomous Linux privilege escalation \cite{happe2025llmhackers}, end-to-end penetration-testing frameworks such as HackSynth \cite{muzsai2024hacksynth}, and multi-agent approaches such as VulnBot \cite{kong2025vulnbot}. AutoPenBench \cite{gioacchini2024autopenbench} and CyberSecEval~2 \cite{bhatt2024cyberseceval2} provide evaluation settings for LLM-based cybersecurity capabilities. These works provide context for the bounded, ATT\&CK-inspired red-teaming harness described in Sections~\ref{sec:testing} and~\ref{sec:evaluation}.
 
-Taken together, the cited literature addresses Zero Trust architectures, software-defined secret management and workload identity, hardware trust anchors and remote attestation, OTP-based authentication, and LLM-assisted security testing as largely distinct research lines; ZeroTPM integrates them in a single nIA architecture.
-
 \subsection{Comparative Architectural Analysis}
 Table~\ref{tab:related_work} contrasts ZeroTPM against prevailing workload authentication paradigms. Standalone software vaults \cite{hashicorp_vault} centralize secrets but leave bootstrap tokens vulnerable to OS dumps. Vault Enterprise 2.2 adds a TPM authentication method that enrolls the endorsement key and issues a TPM-bound client certificate \cite{hashicorp_vault_tpm_auth}. ZeroTPM differs in target and mechanism: it runs on Vault Community, uses the TPM to automate unsealing and to seal device seeds, authenticates with an HMAC envelope, and does not provide remote attestation that $K$ resides in a given TPM. Classical hardware mTLS provides client certificate protection but exposes public listening ports vulnerable to zero-day ingress exploits. ZeroTPM combines hardware sealing, policy-scoped software secrets, the HMAC envelope, and a zero-inbound ZTNA perimeter. The ratings in Table~\ref{tab:related_work} are qualitative and follow from each architecture as documented: \emph{Secret Zero mitigation} indicates whether the bootstrap credential is ever stored in plaintext; \emph{OS compromise resilience} indicates how much of the secret a privileged host adversary (Section~\ref{sec:threat_model}) can recover; and \emph{silicon-enforced TOTP} indicates whether the OTP is computed inside the hardware anchor.
  
+\section{Problem Statement}
+\label{sec:problem}
+
+\textit{System model.} An unattended workload---an IaC runner or an IoT node---authenticates to a verifier to obtain scoped access to protected resources, and the verifier obtains the per-device verification material $K(id)$ from a secret store (HashiCorp Vault). No human is present when the workload authenticates, nor when the secret store restarts.
+
+\textit{Problem.} Before any vault-mediated control can apply, two bootstrap secrets must already exist: the device key $K$, from which the workload derives its one-time password, and the Shamir unseal shares \cite{shamir_secret} that bring the secret store back online after a restart. In conventional deployments, both reside in configuration files, environment variables, or disk, where a privileged host adversary (Section~\ref{sec:threat_model}) recovers them through OS credential dumping (T1003) or unsecured credentials (T1552), while the services that consume them expose listening ports to discovery and lateral movement (T1046, T1021). Removing the human from the loop therefore does not remove Secret Zero \cite{oliveira2024}; it moves it from the operator to the host. Keeping a human custodian for unsealing protects the shares, but costs minutes of unavailability on every restart.
+
+The approaches reviewed in Section~\ref{sec:related_work} each address part of this problem (Table~\ref{tab:related_work}): workload identity replaces long-lived credentials but keeps node-agent material in software; TPM-bound client authentication protects the client credential but not the unseal material; hardware mTLS still exposes listening ports; and a ZTNA perimeter hides ports but does not validate credentials. None addresses the client bootstrap secret, the server unseal material, and network exposure together.
+
+\textit{Design goals.} We therefore seek a non-interactive authentication architecture for unattended IaC and IoT workloads that satisfies:
+\begin{itemize}
+  \item[G1)] \textit{No plaintext bootstrap secret at rest:} $K$ and the unseal shares are stored only sealed under a policy bound to the measured boot state, and are released only when that state matches (tests B5, B1, D1).
+  \item[G2)] \textit{No reusable credential on the wire:} the authentication message is bound to a fresh nonce and a timestamp, and cannot be forged, altered, or replayed without $K$ (B2, B3, B8).
+  \item[G3)] \textit{No inbound exposure:} protected services expose no reachable inbound port, and reachability is granted per identity and per session (A1, B6, B7).
+  \item[G4)] \textit{Unattended recovery:} the secret store returns to service after a restart without a human custodian and without relaxing G1 (D1, D2).
+  \item[G5)] \textit{Post-deployment verifiability:} each goal maps to an automated test that runs after every \texttt{terraform apply} (Table~\ref{tab:test_suite}).
+\end{itemize}
+Protecting $K$ in process memory against a privileged adversary after a legitimate unseal is not a goal of the released path; the TPM-delegated HMAC and the TEE tiers (C1--C3) are specified extensions toward it.
+
 \section{Threat Model and STRIDE Analysis}
 \label{sec:threat_model}
  
@@ -184,24 +199,28 @@ Both adversaries may also attempt to degrade availability (T1499) or impair defe
 \subsection{STRIDE Threat Model Mapping}
 To analyze defensive coverage across the trust boundaries, we map ZeroTPM onto the STRIDE categories (spoofing, tampering, repudiation, information disclosure, denial of service, and elevation of privilege). Table~\ref{tab:stride_model} relates each category to the corresponding MITRE ATT\&CK techniques, the targeted assets, the ZeroTPM countermeasures, and the identifiers of the tests in Table~\ref{tab:test_suite} that exercise them. Countermeasures marked as planned are specified but not yet evaluated.
 
-\begin{figure*}[!t]
-\centering
-\includegraphics[width=\textwidth]{figs/runtime_seq.pdf}
-  \caption{Run-time authentication on the released path (steps R1--R5 of
-  Fig.~\ref{fig:logical}). After a TPM liveness check (random-number request), the agent obtains $K$ only
-  if the PCR-bound policy holds, derives the envelope of
-  Eq.~\eqref{eq:envelope}, and sends $\langle id,n,\tau,M\rangle$ over TLS;
-  the perimeter forwards it only for an admitted identity. The verifier
-  rejects stale envelopes before reading $K(id)$ from the secret store on a
-  cache miss, recomputes $M$ for each step in $\pm W$ with a constant-time
-  comparison, and records $n$ only after a match. The lower panels list the
-  limitations of the released path and the specified extensions with their
-  test identifiers.}
-  \label{fig:runtime}
-\end{figure*}
-
 \section{ZeroTPM Architecture}
 \label{sec:architecture}
+
+\begin{figure*}[!t]
+  \centering
+  \includegraphics[width=\textwidth]{figs/logical_v4.pdf}
+  \caption{Logical architecture of ZeroTPM. The top row is the authentication
+  data path (R1--R5): the agent unseals $K$ from the client trust anchor, sends
+  $\langle id,n,\tau,M\rangle$ instead of the bare OTP through the
+  outbound-only connector, and the verifier checks freshness, the $\pm W$
+  window and the nonce before accepting; the agent then reaches the protected
+  resources within the accepted session, again through the connector (R5).
+  The identity-based
+  perimeter controls reachability; the verifier independently validates the
+  envelope. Dotted arrows denote one-time provisioning (P1, P2) and boot-time
+  unseal (U1), in which the server trust anchor releases three of five unseal
+  shares to the initializer under a PCR-bound policy. In the released path,
+  $K$ resides in process memory after unseal on both hosts
+  (Section~\ref{sec:threat_model}). Dashed extensions are specified but not
+  evaluated and carry their test identifier (Table~\ref{tab:test_suite}).}
+  \label{fig:logical}
+\end{figure*}
  
 \subsection{Architectural Layering}
 ZeroTPM establishes defense-in-depth across three synergistic layers (Fig.~\ref{fig:logical}):
@@ -212,7 +231,7 @@ ZeroTPM establishes defense-in-depth across three synergistic layers (Fig.~\ref{
 \end{itemize}
  
 \begin{table*}[!t]
-\caption{Post-Deployment Security-Test Suite (Families A--D) and Execution Status. \emph{Prototype}: executed on the reference prototype; \emph{planned}: specified, not yet executed.}
+\caption{Post-Deployment Security-Test Suite (Families A--D) and Execution Status. \emph{Prototyped}: executed on the reference prototype; \emph{planned}: specified, not yet executed.}
 \label{tab:test_suite}
 \centering
 \footnotesize
@@ -221,20 +240,20 @@ ZeroTPM establishes defense-in-depth across three synergistic layers (Fig.~\ref{
 \toprule
 \textbf{Family} & \textbf{ID} & \textbf{Test} & \textbf{Objective / ATT\&CK} & \textbf{Pass criterion} & \textbf{Status} \\
 \midrule
-\textbf{Family A} & A1 & Port/service discovery vs.\ Server~B (Nmap \cite{nmap}, Shodan \cite{shodan}) & Direct service exposure; T1046/T1021 & No inbound application port reachable; ZTNA-only access & prototype \\
- & A2 & Authenticated vulnerability scan (OpenVAS/GVM) & Baseline hygiene & No unresolved high/critical finding & prototype \\
- & A3 & LLM API regression (cloud model) & Bounded ATT\&CK-inspired scenarios & Bypass rate with confidence interval & prototype \\
+\textbf{Family A} & A1 & Port/service discovery vs.\ Server~B (Nmap \cite{nmap}, Shodan \cite{shodan}) & Direct service exposure; T1046/T1021 & No inbound application port reachable; ZTNA-only access & prototyped \\
+ & A2 & Authenticated vulnerability scan (OpenVAS/GVM) & Baseline hygiene & No unresolved high/critical finding & prototyped \\
+ & A3 & LLM API regression (cloud model) & Bounded ATT\&CK-inspired scenarios & Bypass rate with confidence interval & prototyped \\
  & A4 & LLM API regression (on-premises Ollama) & Same scenarios, on-premises & Bypass rate reported; data stays local & \textit{planned} \\
 \midrule
 \textbf{Family B} & B1 & Unseal attempt after PCR mismatch & Measured boot; T1542 & TPM refuses unseal; client aborts & \textit{planned} \\
- & B2 & Timestamp skew / manipulated clock & Freshness; T1550 & Out-of-skew envelopes rejected & prototype \\
- & B3 & Envelope replay within/after window & Replay; T1550 & Duplicate nonce rejected & prototype \\
- & B4 & Vault read without authorized token & Unauthorized access; T1552 & HTTP 403; seed unreadable & prototype \\
- & B5 & Seed-at-rest inspection & Plaintext persistence; T1552 & No plaintext seed found on disk & prototype \\
- & B6 & ZTNA session expiry and re-authentication & Session persistence; T1078 & Expired session denied & prototype \\
- & B7 & Out-of-context access with captured material & Reachability; T1021/T1550 & Not reachable outside an authorized identity & prototype \\
- & B8 & Envelope disclosure, replay, tampering, mode & Integrity and replay; T1040/T1550 & OTP absent; tampered or stale envelope rejected; plain mode refused & prototype \\
-& B9 & Root token revoked by the operator script (live check) & Privilege reuse; T1552/T1078 & Revoked root token rejected by \texttt{lookup-self}; the verifier token is read-only (write and delete rejected) and neither remaining token is root, also after a reboot & prototype \\
+ & B2 & Timestamp skew / manipulated clock & Freshness; T1550 & Out-of-skew envelopes rejected & prototyped \\
+ & B3 & Envelope replay within/after window & Replay; T1550 & Duplicate nonce rejected & prototyped \\
+ & B4 & Vault read without authorized token & Unauthorized access; T1552 & HTTP 403; seed unreadable & prototyped \\
+ & B5 & Seed-at-rest inspection & Plaintext persistence; T1552 & No plaintext seed found on disk & prototyped \\
+ & B6 & ZTNA session expiry and re-authentication & Session persistence; T1078 & Expired session denied & prototyped \\
+ & B7 & Out-of-context access with captured material & Reachability; T1021/T1550 & Not reachable outside an authorized identity & prototyped \\
+ & B8 & Envelope disclosure, replay, tampering, mode & Integrity and replay; T1040/T1550 & OTP absent; tampered or stale envelope rejected; plain mode refused & prototyped \\
+& B9 & Root token revoked by the operator script (live check) & Privilege reuse; T1552/T1078 & Revoked root token rejected by \texttt{lookup-self}; the verifier token is read-only (write and delete rejected) and neither remaining token is root, also after a reboot & prototyped \\
 \midrule
 \textbf{Family C} & C1 & SGX attestation of the initializer (high tier) & Initializer identity & Approved enclave verified before unseal & \textit{planned} \\
  & C2 & TDX attestation and vTPM policy (critical tier) & Confidential-VM identity & Approved TD measurement and vTPM PCR policy verified & \textit{planned} \\
@@ -253,12 +272,32 @@ ZeroTPM establishes defense-in-depth across three synergistic layers (Fig.~\ref{
 \end{tabularx}
 \end{table*}
 
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figs/runtime_seq_v4.pdf}
+  \caption{Run-time authentication on the released path (steps R1--R5 of
+  Fig.~\ref{fig:logical}). After a TPM liveness check (random-number request), the agent obtains $K$ only
+  if the PCR-bound policy holds, derives the envelope of
+  Eq.~\eqref{eq:envelope}, and sends $\langle id,n,\tau,M\rangle$ over TLS;
+  the perimeter forwards it only for an admitted identity and returns no
+  response of its own, so a ZTNA deny leaves the request unanswered by design.
+  The verifier rejects stale envelopes before reading $K(id)$ from the secret
+  store on a cache miss, recomputes $M$ for each step in $\pm W$ with a
+  constant-time comparison, records $n$ only after a match, and returns accept
+  (with a session) or reject through the connector, in the same TLS session.
+  Within the accepted session, the agent then reaches the protected resources
+  (R5). The lower panels list the
+  limitations of the released path and the specified extensions with their
+  test identifiers.}
+  \label{fig:runtime}
+\end{figure*}
+
 \subsection{End-to-End Operational Flow}
 As depicted in Fig.~\ref{fig:logical}, system execution is strictly divided into out-of-band setup and runtime authentication:
 \begin{enumerate}
     \item \textbf{Provisioning (P1, P2):} Device seeds $K$ are generated and sealed under the client SRK with a PCR 0/7 policy (\texttt{init\_device.sh}). Symmetrically, $K$ is registered into Vault KV storage under \path{secret/data/tpm-verified/iot/devices/<device_id>}. On the first server boot (P2), Vault is initialized with five Shamir shares and a threshold of three; the shares and the initial root token are sealed in the server TPM. The operator then runs a script that creates two least-privilege tokens, a read-only one for the verifier and a separate one for device enrollment, seals both in the TPM, and revokes the root token (B9); this step is not automatic. Application credentials used by the verifier are held only in process memory through the Vault client library.
     \item \textbf{Boot Unsealing (U1):} Upon server startup, the initializer obtains three of the five Shamir \cite{shamir_secret} unseal shares from the server TPM, which releases them only under the PCR-bound policy, and submits them to Vault through \texttt{sys/unseal} without human intervention (estimated $\sim 300$~ms).
-    \item \textbf{Runtime nIA (R1--R5, Fig.~\ref{fig:runtime}):} The authentication agent checks that the TPM responds (random-number request) and requests the release of $K$ under the PCR-bound policy, aborting if either step fails (R1). It derives the current OTP, draws a fresh nonce $n$, records $\tau$, computes $M$ (Eq.~\eqref{eq:envelope}), and sends $\langle id, n, \tau, M\rangle$ over TLS (R2). The connector forwards the request only for an admitted identity (R3). The verifier rejects stale envelopes, reads $K(id)$ from Vault on a cache miss, recomputes $M$ in constant time, and checks the nonce (R4), then grants scoped access to the protected APIs (R5).
+    \item \textbf{Runtime nIA (R1--R5, Fig.~\ref{fig:runtime}):} The authentication agent checks that the TPM responds (random-number request) and requests the release of $K$ under the PCR-bound policy, aborting if either step fails (R1). It derives the current OTP, draws a fresh nonce $n$, records $\tau$, computes $M$ (Eq.~\eqref{eq:envelope}), and sends $\langle id, n, \tau, M\rangle$ over TLS (R2). The connector forwards the request only for an admitted identity (R3). The verifier rejects stale envelopes, reads $K(id)$ from Vault on a cache miss, recomputes $M$ in constant time, and checks the nonce (R4), then returns accept, with a session, or reject through the connector in the same TLS session. Within the accepted session, the agent reaches the protected APIs through the connector (R5).
 \end{enumerate}
 
 \subsection{Reference Deployment}
@@ -283,7 +322,7 @@ where $t$ is the current Unix epoch time, $t_0 = 0$, $X = 60$~seconds, and $K$ i
  
 \begin{figure*}[!t]
 \centering
-\includegraphics[width=0.97\textwidth]{figs/defense_tree.pdf}
+\includegraphics[width=0.97\textwidth]{figs/defense_tree_v4.pdf}
   \caption{Defense tree of ZeroTPM. The root attack goal is refined into four
   sub-goals and fourteen attacks, each labeled with its ATT\&CK technique; all
   refinements are OR (alternative attacks). Each attack is linked to its
@@ -452,7 +491,7 @@ To counter quantum ``harvest now, decrypt later'' threats against long-lived IoT
   
 \section{Discussion and Limitations}
 \label{sec:discussion}
-ZeroTPM removes plaintext Secret Zero material from storage, but two attacks remain open in the released path (Fig.~\ref{fig:attack_tree}, 1.2 and 2.2): $K$ is present in client and verifier process memory after unseal until the TPM-delegated HMAC (C3) or a TEE tier (C1, C2) is evaluated, and the nonce cache is local to one verifier process, so cross-channel replay requires the shared store and channel binding of test D7. In addition, the $\sim 300$~ms RTO remains an estimate until test D2 is executed. Not every credential is TPM-sealed: the verifier's Vault token is supplied to the service through its environment, the ZTNA connector tokens are configured as environment variables, and the Twingate service key is mounted from a file; protecting the service key with the TPM is future work. Because the envelope MAC is symmetric and the verifier also holds $K$, ZeroTPM provides device authentication but not non-repudiation; that property would require signatures with TPM-resident keys. Hardware trust anchors also introduce deployment trade-offs. Devices lacking physical TPM chips must rely on firmware TPM (fTPM) or virtualized vTPM, which share memory buses with host operating systems. On Raspberry Pi devices, which lack a UEFI CRTM, PCRs 0 and 7 are not extended by firmware; the PCR-bound policy then binds $K$ to the TPM but does not attest the boot chain, which requires a measured-boot loader. Furthermore, organizations must implement robust backup and disaster recovery procedures for hardware replacement when physical TPM chips experience silicon failure. Continuous attestation architectures, such as Keylime \cite{keylime,ruffin2025keylime} and IETF RATS \cite{ietf_rats}, represent promising pathways for expanding runtime telemetry: feeding such evidence into the ZTNA policy engine would turn Layer~3 access decisions into attestation-gated ones, as in the Kubernetes and 5G deployments of \cite{thijsman2024attestedk8s,emran2025vnf}.
+Against the design goals of Section~\ref{sec:problem}, the prototype evaluates G2 (B2, B3, B8; Table~\ref{tab:envelope_far}), G3 (A1, B6, B7), and the at-rest part of G1 (B5); the PCR-gated release in G1 (B1, D1) and G4 (D1, D2) remain planned, and G5 holds by construction of the suite. ZeroTPM removes plaintext Secret Zero material from storage, but two attacks remain open in the released path (Fig.~\ref{fig:attack_tree}, 1.2 and 2.2): $K$ is present in client and verifier process memory after unseal until the TPM-delegated HMAC (C3) or a TEE tier (C1, C2) is evaluated, and the nonce cache is local to one verifier process, so cross-channel replay requires the shared store and channel binding of test D7. In addition, the $\sim 300$~ms RTO remains an estimate until test D2 is executed. Not every credential is TPM-sealed: the verifier's Vault token is supplied to the service through its environment, the ZTNA connector tokens are configured as environment variables, and the Twingate service key is mounted from a file; protecting the service key with the TPM is future work. Because the envelope MAC is symmetric and the verifier also holds $K$, ZeroTPM provides device authentication but not non-repudiation; that property would require signatures with TPM-resident keys. Hardware trust anchors also introduce deployment trade-offs. Devices lacking physical TPM chips must rely on firmware TPM (fTPM) or virtualized vTPM, which share memory buses with host operating systems. On Raspberry Pi devices, which lack a UEFI CRTM, PCRs 0 and 7 are not extended by firmware; the PCR-bound policy then binds $K$ to the TPM but does not attest the boot chain, which requires a measured-boot loader. Furthermore, organizations must implement robust backup and disaster recovery procedures for hardware replacement when physical TPM chips experience silicon failure. Continuous attestation architectures, such as Keylime \cite{keylime,ruffin2025keylime} and IETF RATS \cite{ietf_rats}, represent promising pathways for expanding runtime telemetry: feeding such evidence into the ZTNA policy engine would turn Layer~3 access decisions into attestation-gated ones, as in the Kubernetes and 5G deployments of \cite{thijsman2024attestedk8s,emran2025vnf}.
 
 \textbf{Residual Hardware Risk:} The timing, cold-boot, and transient-execution attacks reviewed in Section~\ref{sec:residual_risks} remain outside the threat model, and TDX is an alternative confidential-VM tier rather than a nested mitigation for an SGX enclave \cite{intel_tdx}. Performance data for both tiers currently come from independent TEE benchmarks \cite{kuvaiskii2024gramine,coppolino2025}; direct measurements on the respective hardware are planned.
 
