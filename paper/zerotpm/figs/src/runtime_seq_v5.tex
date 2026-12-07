@@ -1,0 +1,208 @@
+% Fig. -- Run-time authentication (released path), sequence view of R1--R5 in Fig. 1.
+% Same palette, font and conventions as fig_logical_v3: zone colours, R-step tags,
+% dashed = specified, not evaluated (test ID). Drawn at ~18 cm for an IEEEtran figure*.
+% Review version (open questions in red):
+%   pdflatex -jobname=fig_runtime_seq_review "\def\isreview{1}\input{fig_runtime_seq}"
+\documentclass[tikz,border=2pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}
+\usepackage{courier}
+\usetikzlibrary{arrows.meta,positioning,calc,fit}
+\pgfdeclarelayer{bg}\pgfdeclarelayer{mid}\pgfsetlayers{bg,mid,main}
+
+\definecolor{cl}{HTML}{2F5D8A}  % client
+\definecolor{pe}{HTML}{2E7D5B}  % perimeter
+\definecolor{pz}{HTML}{6A4C93}  % protected zone
+\definecolor{cp}{HTML}{8A6D1F}  % control plane
+\definecolor{ink}{HTML}{222222}
+\definecolor{rv}{HTML}{C0392B}  % review annotations
+
+\newif\ifreview
+\ifdefined\isreview\reviewtrue\fi
+
+\tikzset{
+  zone/.style={draw=#1, line width=0.7pt, rounded corners=3pt, fill=#1!6},
+  ztitle/.style={font=\footnotesize\bfseries, text=#1!90!black, anchor=north west, inner sep=0pt},
+  head/.style={draw=#1!80!black, fill=white, rounded corners=2pt, line width=0.6pt,
+               font=\footnotesize, align=center, inner sep=2.5pt, text width=#1@w, anchor=north},
+  hd/.style={draw=#1!80!black, fill=white, rounded corners=2pt, line width=0.6pt,
+             font=\footnotesize, align=center, inner sep=2.5pt, anchor=north, minimum height=1.05cm},
+  life/.style={draw=ink!45, line width=0.6pt, dash pattern=on 2pt off 2pt},
+  note/.style={draw=#1!80!black, fill=white, rounded corners=2pt, line width=0.6pt,
+               font=\footnotesize, align=left, inner sep=3pt, anchor=north,
+               execute at begin node={\hyphenpenalty=10000}},
+  pre/.style={draw=cp!80!black, fill=cp!8, rounded corners=2pt, line width=0.6pt,
+              font=\footnotesize, align=left, inner sep=3pt, anchor=north west},
+  badge/.style={draw=#1!80!black, fill=#1!10, dash pattern=on 2pt off 1.3pt,
+                rounded corners=1.5pt, line width=0.55pt, font=\footnotesize,
+                align=left, inner sep=3pt, anchor=north west},
+  frame/.style={draw=#1!80!black, fill=white, rounded corners=2pt, line width=0.6pt,
+                font=\footnotesize, align=left, inner sep=3pt, anchor=north west},
+  req/.style={-{Latex[length=2.1mm]}, line width=0.85pt, draw=ink},
+  resp/.style={-{Latex[length=2.1mm, open]}, line width=0.75pt, draw=ink, dash pattern=on 3pt off 2pt},
+  lab/.style={font=\footnotesize, inner sep=1pt, fill=white, fill opacity=0.9, text opacity=1},
+  tag/.style={draw=ink, fill=ink, text=white, font=\scriptsize\bfseries, rounded corners=1.2pt,
+              inner xsep=1.6pt, inner ysep=1.1pt, solid},
+  qmark/.style={circle, fill=rv, text=white, font=\scriptsize\bfseries, inner sep=0pt,
+                minimum size=4.6mm},
+}
+
+% lifeline x positions
+\def\xta{1.1}   \def\xag{3.4}
+\def\xpe{6.95}
+\def\xvf{10.65} \def\xss{13.7} \def\xrs{16.6}
+\def\yend{-12.75}
+
+\begin{document}
+\begin{tikzpicture}
+
+% ======================= lifeline heads =======================
+\node[hd=cl, text width=1.8cm, minimum height=1.2cm] (hta) at (\xta,-0.5) {\textbf{Client trust}\\\textbf{anchor (L1)}\\\textit{TPM 2.0}};
+\node[hd=cl, text width=1.8cm, minimum height=1.2cm] (hag) at (\xag,-0.5) {\textbf{Authentication}\\\textbf{agent}\\\textit{IoT / IaC}};
+\node[hd=pe, text width=2.9cm, minimum height=1.2cm] (hpe) at (\xpe,-0.5) {\textbf{Connector and}\\\textbf{policy decision (L3)}\\\textit{ZTNA}};
+\node[hd=pz, text width=2.2cm, minimum height=1.2cm] (hvf) at (\xvf,-0.5) {\textbf{Verifier}\\[1pt]\textit{REST / MQTT}};
+\node[hd=pz, text width=2.2cm, minimum height=1.2cm] (hss) at (\xss,-0.5) {\textbf{Secret store}\\\textbf{(L2)}\\\textit{KV engine}};
+\node[hd=pz, text width=2.2cm, minimum height=1.2cm] (hrs) at (\xrs,-0.5) {\textbf{Protected}\\\textbf{resources}\\\textit{APIs, DBs, broker}};
+
+% ======================= precondition =======================
+\node[pre, text width=17.35cm] (pre) at (0.2,{-0.5-1.2-0.3})
+  {\textbf{Precondition (P1, once per device; Fig.~1):} $K$ is sealed on the client under a
+   PCR-bound policy, and the same $K$ is registered under a per-device path in the secret store.};
+
+% ======================= R1: credential release =======================
+\path (pre.south) ++(0,-0.5) coordinate (y1);
+\draw[req] (\xag,0|-y1) -- (\xta,0|-y1)
+  node[lab, pos=0.5, above=1pt] {TPM check; unseal};
+\node[tag, anchor=west] at ($(\xag,0|-y1)+(0.12,0)$) {R1};
+
+\path (y1) ++(0,-0.6) coordinate (y2);
+\draw[resp] (\xta,0|-y2) -- (\xag,0|-y2)
+  node[lab, pos=0.5, above=1pt] {$K$, if policy holds};
+\node[lab, anchor=north, font=\footnotesize\itshape] at ($(\xta,0|-y2)!0.5!(\xag,0|-y2)+(0,-0.1)$)
+  {else abort (fail-secure)};
+
+\node[note=cl, text width=2.9cm] (env) at ($(\xag,0|-y2)+(0,-0.62)$)
+  {\textbf{derive envelope}\\
+   $\mathrm{OTP}=\mathrm{TOTP}(K,T)$\\
+   fresh $n$, send time $\tau$\\
+   $M=\mathrm{HMAC}_K(\mathrm{OTP}\|n\|\tau)$};
+
+% ======================= R2--R3: policy-gated transport =======================
+\path (env.south) ++(0,-0.45) coordinate (y3);
+\draw[req] (\xag,0|-y3) -- (\xpe,0|-y3)
+  node[lab, pos=0.55, above=1pt] {$\langle id,n,\tau,M\rangle$ over TLS};
+\node[tag, anchor=east] at ($(\xag,0|-y3)+(-0.12,0)$) {R2};
+
+\node[note=pe, text width=2.75cm] (pol) at ($(\xpe,0|-y3)+(0,-0.3)$)
+  {identity and resource\\ policy: allow / deny\\
+   \textit{deny: not forwarded,}\\ \textit{no reply by design}};
+
+\path (pol.south) ++(0,-0.45) coordinate (y4);
+\draw[req] (\xpe,0|-y4) -- (\xvf,0|-y4)
+  node[lab, pos=0.5, above=1pt] {forward $\langle id,n,\tau,M\rangle$};
+\node[tag, anchor=east] at ($(\xpe,0|-y4)+(-0.12,0)$) {R3};
+
+% ======================= R4--R5: verification and access =======================
+\node[note=pz, text width=2.95cm] (fg) at ($(\xvf,0|-y4)+(0,-0.3)$)
+  {\textbf{freshness gate}\\ $|now-\tau|\le S$, else reject};
+
+\path (fg.south) ++(0,-0.45) coordinate (y5);
+\draw[req] (\xvf,0|-y5) -- (\xss,0|-y5)
+  node[lab, pos=0.5, above=1pt] {read $K(id)$ on cache miss};
+\node[tag, anchor=east] at ($(\xvf,0|-y5)+(-0.12,0)$) {R4};
+
+\path (y5) ++(0,-0.6) coordinate (y6);
+\draw[resp] (\xss,0|-y6) -- (\xvf,0|-y6)
+  node[lab, pos=0.5, above=1pt] {$K(id)$, kept in cache};
+
+\node[note=pz, text width=3.05cm] (mac) at ($(\xvf,0|-y6)+(0,-0.3)$)
+  {\textbf{for each step in} $\pm W$:\\
+   recompute $M$\\
+   constant-time compare\\
+   new $n$: store it; else reject};
+
+% response to R2/R3: back through the connector, in the same TLS session
+\path (mac.south) ++(0,-0.45) coordinate (y7);
+\draw[resp] (\xvf,0|-y7) -- (\xpe,0|-y7)
+  node[lab, pos=0.5, above=1pt] {accept + session / reject};
+\draw[resp] (\xpe,0|-y7) -- (\xag,0|-y7)
+  node[lab, pos=0.5, above=1pt] {relayed, same TLS session};
+
+% ======================= R5: access within the accepted session =======================
+\path (y7) ++(0,-0.65) coordinate (y8);
+\draw[req] (\xag,0|-y8) -- (\xpe,0|-y8)
+  node[lab, pos=0.5, above=1pt] {request + session};
+\draw[req] (\xpe,0|-y8) -- (\xrs,0|-y8)
+  node[lab, pos=0.5, above=1pt] {forward (identity allowed)};
+\node[tag, anchor=east] at ($(\xag,0|-y8)+(-0.12,0)$) {R5};
+
+\path (y8) ++(0,-0.6) coordinate (y9);
+\draw[resp] (\xrs,0|-y9) -- (\xpe,0|-y9)
+  node[lab, pos=0.5, above=1pt] {scoped response};
+\draw[resp] (\xpe,0|-y9) -- (\xag,0|-y9)
+  node[lab, pos=0.5, above=1pt] {relayed};
+
+\path (y9) ++(0,-0.32) coordinate (yE);
+
+% ======================= zones and lifelines (behind) =======================
+\begin{pgfonlayer}{bg}
+  \draw[zone=cl] (0,0)    rectangle (5.0,0|-yE);
+  \draw[zone=pe] (5.3,0)  rectangle (8.6,0|-yE);
+  \draw[zone=pz] (8.9,0)  rectangle (18.0,0|-yE);
+\end{pgfonlayer}
+\begin{pgfonlayer}{mid}
+  \foreach \h/\x in {hta/\xta, hag/\xag, hpe/\xpe, hvf/\xvf, hss/\xss, hrs/\xrs}
+    \draw[life] (\h.south) -- ($(\x,0|-yE)+(0,0.15)$);
+\end{pgfonlayer}
+\node[ztitle=cl] at (0.12,-0.12) {Non-interactive client};
+\node[ztitle=pe] at (5.42,-0.12) {Identity-based perimeter};
+\node[ztitle=pz] at (9.02,-0.12) {Protected zone (no inbound path)};
+
+% ======================= bottom: limitations and specified extensions =======================
+\node[frame=ink, text width=8.45cm] (lim) at ($(0,0|-yE)+(0,-0.3)$)
+  {\textbf{Released-path limitations}\\[1pt]
+   $K$ is present in client and verifier process memory (Sec.~V)\\
+   the nonce cache is local to one verifier process\\
+   the envelope is not bound to the channel};
+\node[badge=ink, text width=8.75cm] (spec) at ($(9.0,0|-yE)+(0,-0.3)$)
+  {\textbf{Specified, not evaluated}\\[1pt]
+   + TPM-delegated HMAC with a non-exportable key (C3)\\
+   + nonce store shared across verifier instances (D7)\\
+   + envelope bound to the channel (D7)};
+
+% ======================= legend =======================
+\coordinate (lg) at ($(lim.south west)+(0.05,-0.38)$);
+\draw[req]  (lg) -- ++(0.8,0);
+\node[lab, anchor=west, fill=none] at ($(lg)+(0.9,0)$) {request};
+\draw[resp] ($(lg)+(2.4,0)$) -- ++(0.8,0);
+\node[lab, anchor=west, fill=none] at ($(lg)+(3.3,0)$) {response};
+\node[tag] at ($(lg)+(5.15,0)$) {R1};
+\node[lab, anchor=west, fill=none] at ($(lg)+(5.45,0)$) {run-time step, as in Fig.~1};
+
+% ======================= review annotations (red) =======================
+\ifreview
+  \node[qmark] at (pre.north east) {Q1};
+  \node[qmark] at (pol.north east) {Q2};
+  \node[qmark] at ($(\xss,0|-y5)+(0.38,0)$) {Q3};
+  \node[qmark] at ($(\xta,0|-y2)+(-0.42,0.05)$) {Q5};
+  \node[qmark] at (fg.north east) {Q6};
+  \node[qmark] at (spec.north east) {Q7};
+  \node[qmark] at (env.north east) {Q8};
+  \node[qmark] at ($(\xpe,0|-y3)+(0.38,0)$) {Q9};
+  \node[draw=rv, line width=0.8pt, fill=rv!5, rounded corners=3pt, anchor=north west,
+        text width=17.55cm, align=left, font=\footnotesize, inner sep=5pt]
+    (qpanel) at ($(0,0|-lg)+(0,-0.35)$) {%
+    \textcolor{rv}{\textbf{Pontos a definir (versão de revisão --- não submeter)}}\quad
+    {\scriptsize\textit{numeração da planilha Revisao\_ZeroTPM\_v4.xlsx}}\\[3pt]
+    \textcolor{rv}{\textbf{Q1}}\ \textbf{Enrollment (P1).} Onde o \texttt{init\_device.sh} roda e qual credencial escreve $K$ no cofre? Hoje P1 entra na zona protegida sem passar pelo conector. \textcolor{rv!80!black}{\textit{[planilha \#1; IV-B]}}\\
+    \textcolor{rv}{\textbf{Q2}}\ \textbf{Credencial ZTNA do dispositivo.} Como o cliente headless se autentica no perímetro e onde essa credencial fica? \textcolor{rv!80!black}{\textit{[planilha \#2; IV-A, Layer 3]}}\\
+    \textcolor{rv}{\textbf{Q3}}\ \textbf{Token do verificador.} Como o verificador se autentica no cofre e onde fica o token? Afeta ``Secret Zero: Complete'' na Tabela I. \textcolor{rv!80!black}{\textit{[planilha \#3, 4; IV-A, Layer 2]}}\\
+    \textcolor{rv}{\textbf{Q5}}\ \textbf{PCRs no cliente IoT.} Quem estende os PCRs 0/7 no Raspberry Pi (SLB9670)? Sem boot medido, a política PCR-bound não protege. \textcolor{rv!80!black}{\textit{[planilha \#12; IV-A, IV-C]}}\\
+    \textcolor{rv}{\textbf{Q6}}\ \textbf{Ordem no verificador.} O código aplica o freshness gate antes de ler o cofre? Se não, envelopes vencidos geram leituras (T1499). \textcolor{rv!80!black}{\textit{[planilha \#11; V-B]}}\\
+    \textcolor{rv}{\textbf{Q7}}\ \textbf{HMAC na TPM com $K$ compartilhado.} Com \texttt{fixedtpm}, como o cofre recebe a mesma $K$? Confirmar criação com $K$ fornecido no \texttt{TPM2\_Create} durante o enrollment. \textcolor{rv!80!black}{\textit{[planilha \#6; V-A]}}\\
+    \textcolor{rv}{\textbf{Q8}}\ \textbf{Passo do TOTP.} 30~s (texto atual) ou 60~s (PDF anterior)? Afeta a janela $\pm W$ e o limite $S = 90$~s. \textcolor{rv!80!black}{\textit{[planilha \#9; V-A]}}\\
+    \textcolor{rv}{\textbf{Q9}}\ \textbf{TLS ou mTLS.} O conector usa TLS 1.3 ou mTLS 1.3? O texto foi alinhado às figuras (TLS). \textcolor{rv!80!black}{\textit{[planilha \#22; IV-A, Layer 3]}}};
+\fi
+
+\end{tikzpicture}
+\end{document}
